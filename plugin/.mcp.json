@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "engineering-tools": {
+      "command": "python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/engineering-tools/server.py"]
+    }
+  }
+}

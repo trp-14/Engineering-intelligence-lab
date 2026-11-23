@@ -1,0 +1,11 @@
+{
+  "name": "engineering-intelligence-lab",
+  "owner": { "name": "Teuku Ryan Pahlevi", "url": "https://github.com/trp-14" },
+  "plugins": [
+    {
+      "name": "eil-workflows",
+      "source": "./plugin",
+      "description": "Reusable Claude Code workflows, agents and guardrails for multi-stack enterprise and legacy codebases."
+    }
+  ]
+}

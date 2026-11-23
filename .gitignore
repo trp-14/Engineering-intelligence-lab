@@ -1,0 +1,28 @@
+# Claude Code local state
+.claude/audit/
+.claude/state/
+.claude/settings.local.json
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Build output
+node_modules/
+target/
+bin/
+obj/
+vendor/
+dist/
+.angular/
+__pycache__/
+.pytest_cache/
+
+# Benchmark worktrees
+
+# Benchmark worktrees and profiles
+benchmarks/.work/
+benchmarks/.config/

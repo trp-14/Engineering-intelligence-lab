@@ -1,0 +1,5 @@
+{
+  "test_commands": [
+    { "paths": ["plugin/", "guardrail-tests/"], "command": "python3 -m pytest guardrail-tests -q", "timeout": 300 }
+  ]
+}

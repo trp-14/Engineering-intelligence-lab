@@ -1,0 +1,38 @@
+{
+  "$comment": "Default guardrail rules for eil-workflows. Teams override or extend these in <project>/.claude/eil-guardrails.json (lists are merged, ids with the same name are replaced).",
+  "bash": {
+    "deny": [
+      { "id": "rm-recursive-force", "pattern": "\\brm\\s+(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r|--recursive\\s+--force|--force\\s+--recursive)\\b", "reason": "Recursive force delete is blocked. Delete specific files, or ask a human to do it." },
+      { "id": "sql-drop-truncate", "pattern": "\\b(DROP|TRUNCATE)\\s+(TABLE|DATABASE|SCHEMA|USER|TABLESPACE)\\b", "reason": "Destructive DDL (DROP/TRUNCATE) is blocked. Write a reviewed migration instead." },
+      { "id": "sql-delete-without-where", "pattern": "\\bDELETE\\s+FROM\\s+[\\w.\\\"\\[\\]`]+(?![^;]*\\bWHERE\\b)", "reason": "DELETE without WHERE is blocked." },
+      { "id": "db-tool-destroy", "pattern": "(flyway\\s+clean|liquibase\\b.*\\bdropAll|dotnet\\s+ef\\s+database\\s+drop|php\\s+artisan\\s+(migrate:fresh|migrate:reset|db:wipe))", "reason": "Commands that wipe a database are blocked." },
+      { "id": "git-force-push", "pattern": "\\bgit\\s+push\\b.*(--force\\b|--force-with-lease\\b|\\s-f\\b)", "reason": "Force push is blocked." },
+      { "id": "git-destroy-history", "pattern": "\\bgit\\s+(reset\\s+--hard|clean\\s+-[a-zA-Z]*f|checkout\\s+--\\s+\\.|filter-branch|reflog\\s+expire)", "reason": "Commands that discard work or history are blocked." },
+      { "id": "read-env-file", "pattern": "(^|[\\s;&|(])(cat|less|more|head|tail|grep|rg|sed|awk|cp|mv|source|\\.|type|Get-Content|base64|xxd|strings)\\s+[^|;&]*\\.env(?:\\.(?!example\\b|sample\\b|template\\b)[\\w-]+)?(?![\\w.])", "reason": "Reading environment files is blocked. Use .env.example to learn variable names." },
+      { "id": "dump-environment", "pattern": "^\\s*(printenv|env|set|export\\s+-p|Get-ChildItem\\s+env:)\\s*$", "reason": "Dumping all environment variables can expose secrets." },
+      { "id": "pipe-to-shell", "pattern": "\\b(curl|wget|iwr|Invoke-WebRequest)\\b[^|]*\\|\\s*(sudo\\s+)?(ba|z|da)?sh\\b", "reason": "Piping downloaded scripts into a shell is blocked." },
+      { "id": "chmod-777", "pattern": "\\bchmod\\s+(-R\\s+)?0?777\\b", "reason": "World-writable permissions are blocked." },
+      { "id": "disk-destroy", "pattern": "\\b(mkfs(\\.\\w+)?|shred|dd\\s+if=)", "reason": "Disk-level destructive commands are blocked." },
+      { "id": "disable-guardrails", "pattern": "(--dangerously-skip-permissions|(sed\\s+-i|\\brm\\b|\\bmv\\b|\\bcp\\b|\\btee\\b|>)[^|;&]*(plugin/hooks|eil-guardrails\\.json|\\.claude/settings)|(plugin/hooks|eil-guardrails\\.json|\\.claude/settings)[^|;&]*>)", "reason": "Changing guardrails from the shell is blocked. Edit them through a reviewed PR." }
+    ],
+    "ask": [
+      { "id": "git-push", "pattern": "\\bgit\\s+push\\b", "reason": "Pushing to a remote needs human approval." },
+      { "id": "publish-package", "pattern": "\\b(npm\\s+publish|dotnet\\s+nuget\\s+push|mvn\\s+deploy|composer\\s+publish)\\b", "reason": "Publishing a package needs human approval." },
+      { "id": "run-migrations", "pattern": "(dotnet\\s+ef\\s+database\\s+update|flyway\\s+migrate|liquibase\\s+update|php\\s+artisan\\s+migrate\\b|sqlplus\\b|sqlcmd\\b)", "reason": "Running migrations or SQL against a database needs human approval." },
+      { "id": "docker-destroy", "pattern": "\\bdocker\\s+(system\\s+prune|volume\\s+(rm|prune)|compose\\s+down\\s+.*-v)", "reason": "Removing Docker volumes deletes database data. Needs approval." },
+      { "id": "install-global", "pattern": "\\b(npm\\s+i(nstall)?\\s+-g|pip\\s+install\\s+(?!-r\\b)|sudo\\b)", "reason": "Global installs and sudo need human approval." }
+    ]
+  },
+  "files": {
+    "allow_basenames": [".env.example", ".env.sample", ".env.template"],
+    "deny_basenames": [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa", "id_rsa.*", "id_ed25519", "id_ed25519.*", "credentials*.json", "*.tfstate", "secrets.*"],
+    "deny_paths": ["secrets/*", "*/secrets/*", ".ssh/*", "*/.ssh/*", ".aws/*", "*/.aws/*"],
+    "ask_write_paths": ["auth/*", "*/auth/*", "*/authentication/*", "*/authorization/*", "*/security/*", "*/migrations/*", "*/migration/*", "*/db/migration/*", ".github/workflows/*", "plugin/hooks/*", ".claude/settings*.json", ".claude/eil-guardrails.json"],
+    "ask_write_basenames": ["*auth*.cs", "*auth*.java", "*auth*.ts", "*auth*.php", "*security*.cs", "*security*.java", "*security*.ts", "*security*.php", "web.config", "appsettings.production.json", "application-prod.yml", "application-prod.properties"]
+  },
+  "test_gate": {
+    "max_blocks": 2,
+    "source_extensions": [".java", ".cs", ".ts", ".tsx", ".js", ".php", ".py", ".sql", ".vb", ".cshtml", ".html"],
+    "test_path_markers": ["/test/", "/tests/", "/__tests__/", ".spec.", ".test.", "test.java", "tests.cs", "test.cs", "test.php", "/spec/"]
+  }
+}

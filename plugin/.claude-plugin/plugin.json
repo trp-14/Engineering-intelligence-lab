@@ -1,0 +1,10 @@
+{
+  "name": "eil-workflows",
+  "version": "0.1.0",
+  "description": "Engineering Intelligence Lab: reusable Claude Code workflows (skills, agents, guardrail hooks, MCP tools) for multi-stack enterprise and legacy codebases.",
+  "author": { "name": "Teuku Ryan Pahlevi", "url": "https://github.com/trp-14" },
+  "homepage": "https://github.com/trp-14/engineering-intelligence-lab",
+  "repository": "https://github.com/trp-14/engineering-intelligence-lab",
+  "license": "MIT",
+  "keywords": ["workflows", "guardrails", "legacy-modernization", "agents", "enterprise"]
+}
