@@ -42,7 +42,14 @@ This writes a `CLAUDE.md` and `.claude/eil.json` for your codebase. After that, 
 | `/eil-workflows:modernize-legacy` | Characterization tests first, then small safe refactors |
 | `/eil-workflows:ship-feature` | Full pipeline: planner → developer → tester → security → reviewer, with 2 human checkpoints |
 
-**Requirements:** Claude Code, Python 3.9+ (standard library only for hooks). Optional: `pip install "mcp>=1.2,<2" semgrep` for the MCP tools. On Windows, if `python3` is not on PATH, override the hook commands with `python` (see `docs/guardrails.md`).
+**Requirements:** Claude Code, Python 3.9+ (standard library only for hooks). Optional: `pip install "mcp>=1.2,<2" semgrep` for the MCP tools. On Windows, the python.org installer only provides `python`, but the hooks call `python3`. Fix it once with either:
+
+```powershell
+# as Administrator
+Copy-Item C:\Python3xx\python.exe C:\Python3xx\python3.exe
+# or, without admin rights: a shim for PowerShell/CMD and one for Git Bash in %USERPROFILE%\bin (add it to PATH)
+Set-Content "$env:USERPROFILE\bin\python3.cmd" '@"C:\Python3xx\python.exe" %*' -Encoding ASCII
+```
 
 ## Guardrails
 

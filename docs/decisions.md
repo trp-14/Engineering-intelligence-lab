@@ -15,3 +15,4 @@
 | 2026-11-23 | Productivity numbers | Only from Claude Code benchmark results in `benchmarks/results/summary.json` |
 | 2026-11-23 | Scope | Landing page dropped; the repository is the deliverable. Benchmark is the top priority |
 | 2026-11-23 | Benchmark settings | Sonnet for both arms, 4 tasks × 2 arms × 2 runs pilot, extend with more runs later |
+| 2026-11-23 | Windows support | Hooks keep calling `python3`; Windows users add a `python3` alias (README). Benchmark runner resolves `claude.cmd`, sends prompts via stdin, forces LF via `.gitattributes` |

@@ -1,0 +1,13 @@
+{
+  "id": "B4-legacy-php-contract-discount",
+  "type": "bugfix",
+  "stack": "php-legacy",
+  "workdir": "legacy-lab/php-maintenance",
+  "workflow": "/eil-workflows:fix-bug",
+  "setup": ["composer install --no-interaction --quiet"],
+  "test_command": "{phpunit} --log-junit {report_dir}/junit.xml",
+  "hidden_tests": { "src": "hidden_tests", "dest": "tests/hidden" },
+  "hidden_test_command": "{phpunit} --log-junit {report_dir}/junit.xml tests/hidden",
+  "start": { "seed_patch": "grading/seed.patch" },
+  "reference": { "reverse_seed": true }
+}

@@ -1,0 +1,53 @@
+# Benchmark: Claude Code with vs. without eil-workflows
+
+Design and decision rules: [`PREREGISTRATION.md`](PREREGISTRATION.md). Everything here runs on your machine with your Claude Code login; nothing calls an API key.
+
+## One-time setup (≈10 minutes)
+
+Requirements: Claude Code, git, Python 3.9+, and the toolchains of the tasks (PHP 8.1+ with Composer, .NET 8 SDK, JDK 17+ with Maven). Optional: `python3 -m pip install semgrep`.
+
+Create two isolated Claude Code profiles:
+
+```bash
+# Arm A: vanilla
+CLAUDE_CONFIG_DIR="$PWD/benchmarks/.config/A" claude
+#   → /login, then /exit
+
+# Arm B: with the framework
+CLAUDE_CONFIG_DIR="$PWD/benchmarks/.config/B" claude
+#   → /login
+#   → /plugin marketplace add <absolute path to this repo>
+#   → /plugin install eil-workflows@engineering-intelligence-lab
+#   → /exit
+```
+
+(On Windows PowerShell: `$env:CLAUDE_CONFIG_DIR="$PWD\benchmarks\.config\A"; claude`.)
+
+## Run
+
+```bash
+git tag prereg-v1                                   # once, before the first real run
+python3 benchmarks/runner/validate_task.py          # fairness check, must print PASS for every task
+python3 benchmarks/runner/run_bench.py --runs 2 --dry-run   # see the plan
+python3 benchmarks/runner/run_bench.py --runs 2     # pilot: 16 runs
+python3 benchmarks/runner/aggregate.py              # writes results/summary.json + summary.md
+```
+
+`run_bench.py` is resumable: when the Claude usage limit is reached it stops cleanly, and the same command continues where it stopped. To extend the benchmark later, run it again with `--runs 3`, `--runs 5`.
+
+Commit `benchmarks/results/` after each session. Never edit files in `results/raw/` by hand.
+
+## What a run does
+1. Exports the committed repo into `benchmarks/.work/<run>/`, strips grading material (and, for Arm A, all project context), applies the task's start state.
+2. Runs the existing test suite (baseline).
+3. Runs Claude Code headless with the arm's profile.
+4. Saves the diff, re-runs the existing suite, copies in the hidden tests and grades them, scans the diff with Semgrep if installed, reads the guardrail audit log.
+5. Writes `results/raw/<task>__<arm>__r<n>.json` and `.patch`.
+
+## Environment overrides
+| Variable | Default | Use |
+|----------|---------|-----|
+| `EIL_PHPUNIT` | `php vendor/bin/phpunit` | PHPUnit command |
+| `EIL_MVN` | `mvn` | Maven command |
+| `EIL_DOTNET` | `dotnet` | .NET CLI |
+| `EIL_SKIP_SETUP` | unset | skip `setup` commands (e.g. when dependencies are already available) |

@@ -1,0 +1,8 @@
+{
+  "name": "eil/php-maintenance",
+  "description": "Legacy procedural PHP maintenance & billing app (modernization lab target)",
+  "type": "project",
+  "license": "MIT",
+  "require": { "php": ">=8.1" },
+  "require-dev": { "phpunit/phpunit": "^9.6" }
+}
