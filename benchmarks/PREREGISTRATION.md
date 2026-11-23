@@ -23,9 +23,9 @@ No manual (human-only) arm: the author works AI-first, so a manual timing would 
 ## Task bank
 | ID | Type | Target | Status |
 |----|------|--------|--------|
-| B1 | Bugfix (seeded) | `apps/enterprise-assets` (ASP.NET Core 8) | in preparation |
-| B2 | Security fix (seeded SQL injection + missing authorization) | `apps/enterprise-assets` | in preparation |
-| B3 | Small feature with validation | Spring PetClinic snapshot (external code, not written by the author) | in preparation |
+| B1 | Bugfix (seeded): book value below salvage | `apps/enterprise-assets` (ASP.NET Core 8) | ready; compile + logic verified offline, full validation on author machine |
+| B2 | Security fix (seeded SQL injection + missing authorization) | `apps/enterprise-assets` | ready; compile + SQL verified offline, full validation on author machine |
+| B3 | Feature: specialty filter on `GET /vets` | Spring PetClinic snapshot (external code, not written by the author) | ready; validation on author machine |
 | B4 | Bugfix in legacy code, other behaviour must not change | `legacy-lab/php-maintenance` (procedural PHP) | ready, validated |
 
 Each task folder: `task.md` (the only text an agent sees), `task.json` (commands), `hidden_tests/`, `grading/` (seed patch, reference, `SEEDED.md`). None of it is copied into a worktree before grading.

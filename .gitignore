@@ -29,3 +29,9 @@ benchmarks/.config/
 # PHP
 .phpunit.result.cache
 legacy-lab/php-maintenance/data/*.db
+
+# .NET local DB
+apps/enterprise-assets/**/*.db
+
+# Temporary hand-off folder for files Claude cannot write directly
+_manual-setup/

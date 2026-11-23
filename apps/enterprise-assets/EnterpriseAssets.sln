@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{231B772F-895C-43FC-96E7-F854F756328E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EnterpriseAssets.Api", "src\EnterpriseAssets.Api\EnterpriseAssets.Api.csproj", "{D3C8E95B-C5A5-43AA-A539-7F3B33D02AB5}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{2B245C39-51F9-46E0-846E-0C36C94ECD86}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EnterpriseAssets.Tests", "tests\EnterpriseAssets.Tests\EnterpriseAssets.Tests.csproj", "{E226C305-7575-438D-8D26-8F8056DDC1BF}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{D3C8E95B-C5A5-43AA-A539-7F3B33D02AB5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D3C8E95B-C5A5-43AA-A539-7F3B33D02AB5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D3C8E95B-C5A5-43AA-A539-7F3B33D02AB5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D3C8E95B-C5A5-43AA-A539-7F3B33D02AB5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E226C305-7575-438D-8D26-8F8056DDC1BF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E226C305-7575-438D-8D26-8F8056DDC1BF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E226C305-7575-438D-8D26-8F8056DDC1BF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E226C305-7575-438D-8D26-8F8056DDC1BF}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{D3C8E95B-C5A5-43AA-A539-7F3B33D02AB5} = {231B772F-895C-43FC-96E7-F854F756328E}
+		{E226C305-7575-438D-8D26-8F8056DDC1BF} = {2B245C39-51F9-46E0-846E-0C36C94ECD86}
+	EndGlobalSection
+EndGlobal

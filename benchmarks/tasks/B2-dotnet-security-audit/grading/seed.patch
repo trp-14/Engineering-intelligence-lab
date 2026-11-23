@@ -1,0 +1,44 @@
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs
+index 9053daa..4a6410e 100644
+--- a/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs
+@@ -46,14 +46,18 @@ public sealed class AssetRepository
+     {
+         using var connection = _db.Open();
+         using var command = connection.CreateCommand();
+-        command.CommandText = $"""
+-            SELECT {Columns} FROM assets
+-            WHERE (@location IS NULL OR location = @location)
+-              AND (@category IS NULL OR category = @category)
+-            ORDER BY tag
+-            """;
+-        command.Parameters.AddWithValue("@location", (object?)location ?? DBNull.Value);
+-        command.Parameters.AddWithValue("@category", (object?)category ?? DBNull.Value);
++        var sql = $"SELECT {Columns} FROM assets WHERE 1 = 1";
++        if (location is not null)
++        {
++            sql += " AND location = '" + location + "'";
++        }
++
++        if (category is not null)
++        {
++            sql += " AND category = '" + category + "'";
++        }
++
++        command.CommandText = sql + " ORDER BY tag";
+         return ReadAll(command);
+     }
+ 
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs
+index 9075142..cc534ad 100644
+--- a/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs
+@@ -96,7 +96,7 @@ public static partial class AssetEndpoints
+                 repo.UpdateStatus(id, AssetStatus.Retired);
+                 return Results.NoContent();
+             })
+-            .RequireAuthorization(Policies.CanManage);
++            .RequireAuthorization(Policies.CanView);
+     }
+ 
+     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

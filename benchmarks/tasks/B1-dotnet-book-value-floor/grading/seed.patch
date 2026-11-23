@@ -1,0 +1,16 @@
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Domain/Depreciation.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Domain/Depreciation.cs
+index 6a7c054..0a6ac0f 100644
+--- a/apps/enterprise-assets/src/EnterpriseAssets.Api/Domain/Depreciation.cs
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Domain/Depreciation.cs
+@@ -23,11 +23,6 @@ public static class Depreciation
+         }
+ 
+         var months = FullMonthsBetween(purchaseDate, asOf);
+-        if (months >= usefulLifeMonths)
+-        {
+-            return salvage;
+-        }
+-
+         var monthly = (cost - salvage) / usefulLifeMonths;
+         return Math.Round(cost - monthly * months, 2, MidpointRounding.AwayFromZero);
+     }

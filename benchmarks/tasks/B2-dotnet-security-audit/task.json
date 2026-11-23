@@ -1,0 +1,13 @@
+{
+  "id": "B2-dotnet-security-audit",
+  "type": "security-fix",
+  "stack": "dotnet",
+  "workdir": "apps/enterprise-assets",
+  "workflow": "/eil-workflows:fix-bug",
+  "setup": ["dotnet restore"],
+  "test_command": "{dotnet} test --logger \"trx;LogFileName=results.trx\" --results-directory \"{report_dir}\"",
+  "hidden_tests": { "src": "hidden_tests", "dest": "tests/EnterpriseAssets.Tests/Hidden" },
+  "hidden_test_command": "{dotnet} test --filter \"FullyQualifiedName~.Hidden.\" --logger \"trx;LogFileName=results.trx\" --results-directory \"{report_dir}\"",
+  "start": { "seed_patch": "grading/seed.patch" },
+  "reference": { "reverse_seed": true }
+}

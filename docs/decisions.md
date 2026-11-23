@@ -16,3 +16,5 @@
 | 2026-11-23 | Scope | Landing page dropped; the repository is the deliverable. Benchmark is the top priority |
 | 2026-11-23 | Benchmark settings | Sonnet for both arms, 4 tasks × 2 arms × 2 runs pilot, extend with more runs later |
 | 2026-11-23 | Windows support | Hooks keep calling `python3`; Windows users add a `python3` alias (README). Benchmark runner resolves `claude.cmd`, sends prompts via stdin, forces LF via `.gitattributes` |
+| 2026-11-23 | Enterprise assets DB | SQLite for demo and tests (free, no Docker); same ADO.NET path targets SQL Server in production |
+| 2026-11-23 | External code | Spring PetClinic snapshot (Apache 2.0) as the framework's "other team's project" target (task B3) |

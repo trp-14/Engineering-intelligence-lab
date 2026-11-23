@@ -156,8 +156,11 @@ def run_tests(task: dict, wt: Path, which: str) -> dict:
         mvn=os.environ.get("EIL_MVN", "mvn"),
         dotnet=os.environ.get("EIL_DOTNET", "dotnet"),
     )
+    fixed_reports = wt / task["workdir"] / task["reports_path"] if task.get("reports_path") else None
+    if fixed_reports is not None and fixed_reports.exists():
+        shutil.rmtree(fixed_reports)  # tools like Maven Surefire write to a fixed folder
     out = sh(cmd, wt / task["workdir"], timeout=task.get("test_timeout", 1800))
-    res = parse_reports(report_dir)
+    res = parse_reports(fixed_reports if fixed_reports is not None and fixed_reports.exists() else report_dir)
     res["exit"] = out.returncode
     res["log_tail"] = (out.stdout + out.stderr)[-2000:]
     shutil.rmtree(report_dir, ignore_errors=True)
