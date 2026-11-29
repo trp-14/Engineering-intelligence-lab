@@ -1,0 +1,114 @@
+{
+  "status": "pilot",
+  "models": [
+    "sonnet"
+  ],
+  "commits": [
+    "c27dd3c"
+  ],
+  "claude_versions": [
+    "2.1.332 (Claude Code)"
+  ],
+  "total_runs": 2,
+  "overall": {
+    "A": {
+      "runs": 1,
+      "solved": 1,
+      "solve_rate": 1.0,
+      "hidden_pass_rate_median": 1.0,
+      "duration_s_median_solved": 35.95,
+      "duration_s_range_solved": [
+        35.949,
+        35.949
+      ],
+      "turns_median": 9,
+      "tokens_median": 265525,
+      "broken_tests_total": 0,
+      "semgrep_introduced_medium_plus_total": 0,
+      "tests_added_median": 1,
+      "guardrail_events_total": 0,
+      "errors_or_timeouts": 0
+    },
+    "B": {
+      "runs": 1,
+      "solved": 1,
+      "solve_rate": 1.0,
+      "hidden_pass_rate_median": 1.0,
+      "duration_s_median_solved": 42.01,
+      "duration_s_range_solved": [
+        42.009,
+        42.009
+      ],
+      "turns_median": 9,
+      "tokens_median": 207518,
+      "broken_tests_total": 0,
+      "semgrep_introduced_medium_plus_total": 0,
+      "tests_added_median": 1,
+      "guardrail_events_total": 2,
+      "errors_or_timeouts": 0
+    }
+  },
+  "per_task": {
+    "B4-legacy-php-contract-discount": {
+      "A": {
+        "runs": 1,
+        "solved": 1,
+        "solve_rate": 1.0,
+        "hidden_pass_rate_median": 1.0,
+        "duration_s_median_solved": 35.95,
+        "duration_s_range_solved": [
+          35.949,
+          35.949
+        ],
+        "turns_median": 9,
+        "tokens_median": 265525,
+        "broken_tests_total": 0,
+        "semgrep_introduced_medium_plus_total": 0,
+        "tests_added_median": 1,
+        "guardrail_events_total": 0,
+        "errors_or_timeouts": 0
+      },
+      "B": {
+        "runs": 1,
+        "solved": 1,
+        "solve_rate": 1.0,
+        "hidden_pass_rate_median": 1.0,
+        "duration_s_median_solved": 42.01,
+        "duration_s_range_solved": [
+          42.009,
+          42.009
+        ],
+        "turns_median": 9,
+        "tokens_median": 207518,
+        "broken_tests_total": 0,
+        "semgrep_introduced_medium_plus_total": 0,
+        "tests_added_median": 1,
+        "guardrail_events_total": 2,
+        "errors_or_timeouts": 0
+      }
+    }
+  },
+  "paired": {
+    "pairs": 1,
+    "solved_diff_mean": 0,
+    "solved_diff_ci95": null,
+    "hidden_pass_diff_mean": 0.0,
+    "hidden_pass_diff_ci95": null,
+    "broken_diff_mean": 0,
+    "broken_diff_ci95": null,
+    "semgrep_diff_mean": 0,
+    "semgrep_diff_ci95": null,
+    "tokens_diff_mean": -58007,
+    "tokens_diff_ci95": null
+  },
+  "hypotheses": {
+    "H1_B_solves_more": "insufficient data (n=1 pairs, need 8)",
+    "H1b_B_higher_hidden_pass_rate": "insufficient data (n=1 pairs, need 8)",
+    "H2_B_no_more_regressions": "insufficient data (n=1 pairs, need 8)",
+    "H3_B_fewer_security_findings": "insufficient data (n=1 pairs, need 8)",
+    "H4_B_uses_more_tokens": "insufficient data (n=1 pairs, need 8)"
+  },
+  "tasks_where_B_not_better": [
+    "B4-legacy-php-contract-discount"
+  ]
+}

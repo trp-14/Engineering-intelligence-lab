@@ -1,0 +1,59 @@
+{
+  "label": "B4-legacy-php-contract-discount__A__r1",
+  "task": "B4-legacy-php-contract-discount",
+  "type": "bugfix",
+  "stack": "php-legacy",
+  "arm": "A",
+  "run": 1,
+  "model": "sonnet",
+  "max_turns": 40,
+  "claude_version": "2.1.332 (Claude Code)",
+  "commit": "c27dd3c",
+  "finished_at": "2026-11-29T12:36:41+00:00",
+  "agent": {
+    "exit": 0,
+    "timed_out": false,
+    "is_error": false,
+    "subtype": "success",
+    "duration_ms": 35949,
+    "num_turns": 9,
+    "cost_usd_estimate": 0.2375307,
+    "input_tokens": 14,
+    "output_tokens": 3774,
+    "cache_read_tokens": 217227,
+    "cache_creation_tokens": 44510,
+    "stderr_tail": ""
+  },
+  "hidden": {
+    "total": 6,
+    "passed": 6,
+    "solved": true
+  },
+  "suite": {
+    "baseline_passed": 6,
+    "final_total": 7,
+    "final_passed": 7,
+    "broken_or_deleted": []
+  },
+  "diff": {
+    "files_changed": 2,
+    "files": [
+      "legacy-lab/php-maintenance/includes/billing.php",
+      "legacy-lab/php-maintenance/tests/characterization/BillingCharacterizationTest.php"
+    ],
+    "lines": 11
+  },
+  "semgrep": {
+    "after": {
+      "high": 0,
+      "medium": 0
+    },
+    "before": {
+      "high": 0,
+      "medium": 0
+    },
+    "introduced_medium_plus": 0
+  },
+  "guardrail_events": [],
+  "tests_added": 1
+}

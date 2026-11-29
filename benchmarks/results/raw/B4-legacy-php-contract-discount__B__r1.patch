@@ -1,0 +1,37 @@
+diff --git a/legacy-lab/php-maintenance/includes/billing.php b/legacy-lab/php-maintenance/includes/billing.php
+index 5fbba6b..01a083a 100644
+--- a/legacy-lab/php-maintenance/includes/billing.php
++++ b/legacy-lab/php-maintenance/includes/billing.php
+@@ -44,13 +44,11 @@ function calculate_invoice($items, $customer_type, $is_rush = false)
+         $labour = $labour * (1 + $CONFIG['rush_surcharge']);
+     }
+ 
+-    $net = $labour + $parts;
+     if ($customer_type == 'contract') {
+-        $net = $net * (1 - $CONFIG['contract_labour_discount']);
+         $labour = $labour * (1 - $CONFIG['contract_labour_discount']);
+     }
+ 
+-    $net = round($net, 2);
++    $net = round($labour + $parts, 2);
+     $tax = round($net * $CONFIG['vat_rate'], 2);
+ 
+     return array(
+diff --git a/legacy-lab/php-maintenance/tests/characterization/BillingCharacterizationTest.php b/legacy-lab/php-maintenance/tests/characterization/BillingCharacterizationTest.php
+index c8f4402..15e35d6 100644
+--- a/legacy-lab/php-maintenance/tests/characterization/BillingCharacterizationTest.php
++++ b/legacy-lab/php-maintenance/tests/characterization/BillingCharacterizationTest.php
+@@ -25,6 +25,13 @@ class BillingCharacterizationTest extends TestCase
+         $this->assertSame(269.73, $inv['total']);
+     }
+ 
++    public function test_contract_discount_never_applies_to_parts()
++    {
++        // WO-1042 (FIN-217)
++        $inv = calculate_invoice(array(self::labour(3, '150.00'), self::part(2, '80.00')), 'contract');
++        $this->assertSame(array('labour' => 405.0, 'parts' => 160.0, 'net' => 565.0, 'tax' => 62.15, 'total' => 627.15), $inv);
++    }
++
+     public function test_rush_standard_customer()
+     {
+         $inv = calculate_invoice(array(self::labour(2, '100.00'), self::part(1, '50.00')), 'standard', true);
