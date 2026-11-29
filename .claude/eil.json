@@ -29,7 +29,7 @@
       ],
       "command": "cd apps/external/spring-petclinic && ./mvnw -B -q test -Dspring-javaformat.skip=true -Dcheckstyle.skip=true -Djacoco.skip=true \"-Dtest=!MySqlIntegrationTests,!PostgresIntegrationTests\" -Dsurefire.failIfNoSpecifiedTests=false",
       "timeout": 1200,
-      "command_windows": "cd apps\\external\\spring-petclinic && mvnw.cmd -B -q test -Dspring-javaformat.skip=true -Dcheckstyle.skip=true -Djacoco.skip=true \"-Dtest=!MySqlIntegrationTests,!PostgresIntegrationTests\" -Dsurefire.failIfNoSpecifiedTests=false"
+      "command_windows": "cd apps\\external\\spring-petclinic && mvn -B -q test -Dspring-javaformat.skip=true -Dcheckstyle.skip=true -Djacoco.skip=true \"-Dtest=!MySqlIntegrationTests,!PostgresIntegrationTests\" -Dsurefire.failIfNoSpecifiedTests=false"
     }
   ]
 }

@@ -21,7 +21,7 @@ CLAUDE_CONFIG_DIR="$PWD/benchmarks/.config/B" claude
 #   → /exit
 ```
 
-(On Windows PowerShell: `$env:CLAUDE_CONFIG_DIR="$PWD\benchmarks\.config\A"; claude`.)
+(On Windows PowerShell: `$env:CLAUDE_CONFIG_DIR="$PWD\benchmarks\.config\A"; claude`. When typing Maven commands in PowerShell, quote every `-D` argument, e.g. `"-Dcheckstyle.skip=true"`; the runner and hooks use cmd.exe and are not affected.)
 
 ## Run
 
@@ -48,6 +48,6 @@ Commit `benchmarks/results/` after each session. Never edit files in `results/ra
 | Variable | Default | Use |
 |----------|---------|-----|
 | `EIL_PHPUNIT` | `php vendor/bin/phpunit` | PHPUnit command |
-| `EIL_MVN` | `mvnw.cmd` (Windows) / `./mvnw` | Maven command (the PetClinic wrapper downloads Maven itself) |
+| `EIL_MVN` | `mvnw.cmd` (Windows) / `./mvnw` | Maven command. On some Windows machines the PetClinic wrapper fails silently (paths with spaces / OneDrive); install Maven and set `EIL_MVN=mvn` |
 | `EIL_DOTNET` | `dotnet` | .NET CLI |
 | `EIL_SKIP_SETUP` | unset | skip `setup` commands (e.g. when dependencies are already available) |
