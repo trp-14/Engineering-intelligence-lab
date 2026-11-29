@@ -1,0 +1,400 @@
+diff --git a/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java b/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
+index e5edf5b..98335ef 100644
+--- a/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
++++ b/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
+@@ -18,12 +18,15 @@ package org.springframework.samples.petclinic.owner;
+ import java.util.List;
+ import java.util.Objects;
+ import java.util.Optional;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
+ 
+ import org.springframework.data.domain.Page;
+ import org.springframework.data.domain.PageRequest;
+ import org.springframework.data.domain.Pageable;
+ import org.springframework.stereotype.Controller;
+ import org.springframework.ui.Model;
++import org.springframework.util.StringUtils;
+ import org.springframework.validation.BindingResult;
+ import org.springframework.web.bind.WebDataBinder;
+ import org.springframework.web.bind.annotation.GetMapping;
+@@ -50,6 +53,11 @@ class OwnerController {
+ 
+ 	private static final String VIEWS_OWNER_CREATE_OR_UPDATE_FORM = "owners/createOrUpdateOwnerForm";
+ 
++	private static final Pattern TELEPHONE_SEPARATORS = Pattern.compile("[\\s\\p{Z}\\p{Pd}.()]");
++
++	// ten digits, optionally preceded by the country code "1" or "+1"
++	private static final Pattern TELEPHONE_NUMBER = Pattern.compile("(?:\\+?1)?(\\d{10})");
++
+ 	private final OwnerRepository owners;
+ 
+ 	public OwnerController(OwnerRepository owners) {
+@@ -94,6 +102,11 @@ class OwnerController {
+ 	@GetMapping("/owners")
+ 	public String processFindForm(@RequestParam(defaultValue = "1") int page, Owner owner, BindingResult result,
+ 			Model model, RedirectAttributes redirectAttributes) {
++		// a telephone number, when given, takes precedence over the last name
++		if (StringUtils.hasText(owner.getTelephone())) {
++			return processTelephoneSearch(page, owner.getTelephone(), result, model, redirectAttributes);
++		}
++
+ 		// allow parameterless GET request for /owners to return all records
+ 		String lastName = owner.getLastName();
+ 		if (lastName == null) {
+@@ -105,23 +118,44 @@ class OwnerController {
+ 
+ 		// find owners by last name
+ 		Page<Owner> ownersResults = findPaginatedForOwnersLastName(page, lastName);
++		return showSearchResults(page, ownersResults, "lastName", lastName, result, model, redirectAttributes);
++	}
++
++	private String processTelephoneSearch(int page, String input, BindingResult result, Model model,
++			RedirectAttributes redirectAttributes) {
++		Matcher matcher = TELEPHONE_NUMBER.matcher(TELEPHONE_SEPARATORS.matcher(input).replaceAll(""));
++		if (!matcher.matches()) {
++			// input that cannot be a telephone number matches no owner
++			result.rejectValue("telephone", "notFound", "not found");
++			return "owners/findOwners";
++		}
++
++		String telephone = matcher.group(1);
++		// the pagination links of the owners list need it to stay within this search
++		model.addAttribute("telephone", telephone);
++		Page<Owner> ownersResults = this.owners.findByTelephone(telephone, pageRequest(page));
++		return showSearchResults(page, ownersResults, "telephone", telephone, result, model, redirectAttributes);
++	}
++
++	private String showSearchResults(int page, Page<Owner> ownersResults, String searchField, String searchValue,
++			BindingResult result, Model model, RedirectAttributes redirectAttributes) {
+ 		if (page < 1 || page > Math.max(ownersResults.getTotalPages(), 1)) {
+ 			redirectAttributes.addAttribute("page", 1);
+-			if (!lastName.isEmpty()) {
+-				redirectAttributes.addAttribute("lastName", lastName);
++			if (!searchValue.isEmpty()) {
++				redirectAttributes.addAttribute(searchField, searchValue);
+ 			}
+ 			return "redirect:/owners";
+ 		}
+ 
+ 		if (ownersResults.isEmpty()) {
+ 			// no owners found
+-			result.rejectValue("lastName", "notFound", "not found");
++			result.rejectValue(searchField, "notFound", "not found");
+ 			return "owners/findOwners";
+ 		}
+ 
+ 		if (ownersResults.getTotalElements() == 1) {
+ 			// 1 owner found
+-			owner = ownersResults.iterator().next();
++			Owner owner = ownersResults.iterator().next();
+ 			return "redirect:/owners/" + owner.getId();
+ 		}
+ 
+@@ -139,10 +173,13 @@ class OwnerController {
+ 	}
+ 
+ 	private Page<Owner> findPaginatedForOwnersLastName(int page, String lastname) {
++		return owners.findByLastNameStartingWith(lastname, pageRequest(page));
++	}
++
++	private Pageable pageRequest(int page) {
+ 		int pageSize = 5;
+ 		int validatedPage = Math.max(page, 1);
+-		Pageable pageable = PageRequest.of(validatedPage - 1, pageSize);
+-		return owners.findByLastNameStartingWith(lastname, pageable);
++		return PageRequest.of(validatedPage - 1, pageSize);
+ 	}
+ 
+ 	@GetMapping("/owners/{ownerId}/edit")
+diff --git a/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java b/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java
+index d2b3dde..06b0f77 100644
+--- a/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java
++++ b/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java
+@@ -44,6 +44,15 @@ public interface OwnerRepository extends JpaRepository<Owner, Integer> {
+ 	 */
+ 	Page<Owner> findByLastNameStartingWith(String lastName, Pageable pageable);
+ 
++	/**
++	 * Retrieve {@link Owner}s from the data store by telephone number, returning all
++	 * owners whose telephone number is exactly the given one.
++	 * @param telephone Value to search for, as stored (10 digits)
++	 * @return a Collection of matching {@link Owner}s (or an empty Collection if none
++	 * found)
++	 */
++	Page<Owner> findByTelephone(String telephone, Pageable pageable);
++
+ 	/**
+ 	 * Retrieve an {@link Owner} from the data store by id.
+ 	 * <p>
+diff --git a/apps/external/spring-petclinic/src/main/resources/templates/owners/findOwners.html b/apps/external/spring-petclinic/src/main/resources/templates/owners/findOwners.html
+index 703351c..950e7fc 100644
+--- a/apps/external/spring-petclinic/src/main/resources/templates/owners/findOwners.html
++++ b/apps/external/spring-petclinic/src/main/resources/templates/owners/findOwners.html
+@@ -13,8 +13,19 @@
+         <div class="col-sm-10">
+           <input class="form-control" th:field="*{lastName}" size="30" maxlength="80" />
+           <span class="help-inline">
+-            <div th:if="${#fields.hasAnyErrors()}">
+-              <p th:each="err : ${#fields.allErrors()}" th:text="${err}">Error</p>
++            <div th:if="${#fields.hasErrors('lastName')}">
++              <p th:each="err : ${#fields.errors('lastName')}" th:text="${err}">Error</p>
++            </div>
++          </span>
++        </div>
++      </div>
++      <div class="control-group" id="telephoneGroup">
++        <label class="col-sm-2 control-label" for="telephone" th:text="#{telephone}">Telephone </label>
++        <div class="col-sm-10">
++          <input class="form-control" type="tel" th:field="*{telephone}" size="30" />
++          <span class="help-inline">
++            <div th:if="${#fields.hasErrors('telephone')}">
++              <p th:each="err : ${#fields.errors('telephone')}" th:text="${err}">Error</p>
+             </div>
+           </span>
+         </div>
+diff --git a/apps/external/spring-petclinic/src/main/resources/templates/owners/ownersList.html b/apps/external/spring-petclinic/src/main/resources/templates/owners/ownersList.html
+index 01223c1..1cc50c8 100644
+--- a/apps/external/spring-petclinic/src/main/resources/templates/owners/ownersList.html
++++ b/apps/external/spring-petclinic/src/main/resources/templates/owners/ownersList.html
+@@ -28,30 +28,30 @@
+       </tr>
+     </tbody>
+   </table>
+-  <div th:if="${totalPages > 1}">
++  <div th:if="${totalPages > 1}" th:with="searchQuery=${telephone != null ? '&telephone=' + telephone : ''}">
+     <span th:text="#{pages}">Pages:</span>
+     <span>[</span>
+     <span th:each="i: ${#numbers.sequence(1, totalPages)}">
+-      <a th:if="${currentPage != i}" th:href="@{'/owners?page=' + ${i}}">[[${i}]]</a>
++      <a th:if="${currentPage != i}" th:href="@{'/owners?page=' + ${i} + ${searchQuery}}">[[${i}]]</a>
+       <span th:unless="${currentPage != i}">[[${i}]]</span>
+     </span>
+     <span>]&nbsp;</span>
+     <span>
+-      <a th:if="${currentPage > 1}" th:href="@{'/owners?page=1'}" th:title="#{first}" class="fa fa-fast-backward"></a>
++      <a th:if="${currentPage > 1}" th:href="@{'/owners?page=1' + ${searchQuery}}" th:title="#{first}" class="fa fa-fast-backward"></a>
+       <span th:unless="${currentPage > 1}" th:title="#{first}" class="fa fa-fast-backward"></span>
+     </span>
+     <span>
+-      <a th:if="${currentPage > 1}" th:href="@{'/owners?page=__${currentPage - 1}__'}" th:title="#{previous}"
++      <a th:if="${currentPage > 1}" th:href="@{'/owners?page=' + ${currentPage - 1} + ${searchQuery}}" th:title="#{previous}"
+         class="fa fa-step-backward"></a>
+       <span th:unless="${currentPage > 1}" th:title="#{previous}" class="fa fa-step-backward"></span>
+     </span>
+     <span>
+-      <a th:if="${currentPage < totalPages}" th:href="@{'/owners?page=__${currentPage + 1}__'}" th:title="#{next}"
++      <a th:if="${currentPage < totalPages}" th:href="@{'/owners?page=' + ${currentPage + 1} + ${searchQuery}}" th:title="#{next}"
+         class="fa fa-step-forward"></a>
+       <span th:unless="${currentPage < totalPages}" th:title="#{next}" class="fa fa-step-forward"></span>
+     </span>
+     <span>
+-      <a th:if="${currentPage < totalPages}" th:href="@{'/owners?page=__${totalPages}__'}" th:title="#{last}"
++      <a th:if="${currentPage < totalPages}" th:href="@{'/owners?page=' + ${totalPages} + ${searchQuery}}" th:title="#{last}"
+         class="fa fa-fast-forward"></a>
+       <span th:unless="${currentPage < totalPages}" th:title="#{last}" class="fa fa-fast-forward"></span>
+     </span>
+diff --git a/apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/owner/OwnerControllerTests.java b/apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/owner/OwnerControllerTests.java
+index c8ce4f5..c85c220 100644
+--- a/apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/owner/OwnerControllerTests.java
++++ b/apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/owner/OwnerControllerTests.java
+@@ -19,10 +19,13 @@ package org.springframework.samples.petclinic.owner;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import org.junit.jupiter.api.condition.DisabledInNativeImage;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.ValueSource;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+ import org.springframework.data.domain.Page;
+ import org.springframework.data.domain.PageImpl;
++import org.springframework.data.domain.PageRequest;
+ import org.springframework.data.domain.Pageable;
+ import org.springframework.test.context.aot.DisabledInAotMode;
+ import org.springframework.test.context.bean.override.mockito.MockitoBean;
+@@ -33,6 +36,7 @@ import java.time.LocalDate;
+ import java.util.List;
+ import java.util.Optional;
+ 
++import static org.hamcrest.Matchers.containsString;
+ import static org.hamcrest.Matchers.empty;
+ import static org.hamcrest.Matchers.greaterThan;
+ import static org.hamcrest.Matchers.hasItem;
+@@ -44,8 +48,10 @@ import static org.mockito.ArgumentMatchers.any;
+ import static org.mockito.ArgumentMatchers.anyString;
+ import static org.mockito.ArgumentMatchers.eq;
+ import static org.mockito.BDDMockito.given;
++import static org.mockito.Mockito.never;
+ import static org.mockito.Mockito.times;
+ import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.verifyNoInteractions;
+ import static org.mockito.Mockito.when;
+ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+@@ -234,6 +240,145 @@ class OwnerControllerTests {
+ 
+ 	}
+ 
++	@Test
++	void initFindFormHasTelephoneField() throws Exception {
++		mockMvc.perform(get("/owners/find"))
++			.andExpect(status().isOk())
++			.andExpect(content().string(containsString("name=\"lastName\"")))
++			.andExpect(content().string(containsString("name=\"telephone\"")));
++	}
++
++	@ParameterizedTest
++	@ValueSource(strings = { "6085551023", "608-555-1023", "608.555.1023", "(608) 555-1023", " 608 555 1023 ",
++			"16085551023", "+16085551023", "+1 (608) 555-1023", "1-608-555-1023", "(+1) 608.555.1023",
++			// an unencoded leading "+" in a URL arrives as a space
++			" 16085551023",
++			// non-breaking space and en dash, as found in copied text
++			"608Â 555â€“1023" })
++	void processFindFormByTelephone(String telephone) throws Exception {
++		when(this.owners.findByTelephone(eq("6085551023"), any(Pageable.class)))
++			.thenReturn(new PageImpl<>(List.of(george())));
++
++		mockMvc.perform(get("/owners").param("telephone", telephone))
++			.andExpect(status().is3xxRedirection())
++			.andExpect(redirectedUrl("/owners/" + TEST_OWNER_ID));
++	}
++
++	@Test
++	void processFindFormByTelephoneKeepsLeadingOneOfTenDigitNumber() throws Exception {
++		when(this.owners.findByTelephone(eq("1316761638"), any(Pageable.class)))
++			.thenReturn(new PageImpl<>(List.of(george())));
++
++		mockMvc.perform(get("/owners").param("telephone", "1316761638"))
++			.andExpect(redirectedUrl("/owners/" + TEST_OWNER_ID));
++	}
++
++	@Test
++	void processFindFormByTelephoneWithSeveralMatches() throws Exception {
++		when(this.owners.findByTelephone(eq("6085551023"), any(Pageable.class)))
++			.thenReturn(new PageImpl<>(List.of(george(), george())));
++
++		mockMvc.perform(get("/owners").param("telephone", "608-555-1023"))
++			.andExpect(status().isOk())
++			.andExpect(model().attribute("listOwners", hasSize(2)))
++			.andExpect(view().name("owners/ownersList"));
++	}
++
++	@Test
++	void processFindFormByTelephonePaginationLinksKeepTelephone() throws Exception {
++		when(this.owners.findByTelephone(eq("6085551023"), any(Pageable.class)))
++			.thenReturn(new PageImpl<>(List.of(george()), PageRequest.of(1, 5), 11));
++
++		mockMvc.perform(get("/owners").param("page", "2").param("telephone", "(608) 555-1023"))
++			.andExpect(status().isOk())
++			.andExpect(content().string(containsString("href=\"/owners?page=1&amp;telephone=6085551023\"")))
++			.andExpect(content().string(containsString("href=\"/owners?page=3&amp;telephone=6085551023\"")));
++
++		verify(this.owners).findByTelephone("6085551023", PageRequest.of(1, 5));
++	}
++
++	@Test
++	void processFindFormByLastNamePaginationLinksHaveNoTelephone() throws Exception {
++		when(this.owners.findByLastNameStartingWith(eq("Franklin"), any(Pageable.class)))
++			.thenReturn(new PageImpl<>(List.of(george()), PageRequest.of(1, 5), 11));
++
++		mockMvc.perform(get("/owners").param("page", "2").param("lastName", "Franklin").param("telephone", ""))
++			.andExpect(status().isOk())
++			.andExpect(content().string(containsString("href=\"/owners?page=1\"")))
++			.andExpect(content().string(containsString("href=\"/owners?page=3\"")))
++			.andExpect(content().string(not(containsString("telephone="))));
++	}
++
++	@Test
++	void processFindFormByTelephoneRedirectsOutOfBoundsPageToFirstPage() throws Exception {
++		when(this.owners.findByTelephone(eq("6085551023"), any(Pageable.class)))
++			.thenReturn(new PageImpl<>(List.of(george())));
++
++		for (int page : List.of(0, 2)) {
++			mockMvc.perform(get("/owners").param("page", Integer.toString(page)).param("telephone", "608-555-1023"))
++				.andExpect(status().is3xxRedirection())
++				.andExpect(redirectedUrl("/owners?page=1&telephone=6085551023"));
++		}
++	}
++
++	@Test
++	void processFindFormByTelephoneNoOwnersFound() throws Exception {
++		when(this.owners.findByTelephone(eq("6085550000"), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
++
++		mockMvc.perform(get("/owners").param("telephone", "608-555-0000"))
++			.andExpect(status().isOk())
++			.andExpect(model().attributeHasFieldErrorCode("owner", "telephone", "notFound"))
++			.andExpect(content().string(containsString("has not been found")))
++			.andExpect(content().string(containsString("value=\"608-555-0000\"")))
++			.andExpect(view().name("owners/findOwners"));
++	}
++
++	@ParameterizedTest
++	@ValueSource(strings = { "abc", "555-1023", "608555102", "60855510234", "26085551023", "+6085551023",
++			"+26085551023", "+1608555102", "++16085551023", "608555102a", "608/555/1023", "()-.",
++			"6085551023,6085551749", "%" })
++	void processFindFormByImpossibleTelephoneFindsNothing(String telephone) throws Exception {
++		for (String page : List.of("1", "2")) {
++			mockMvc.perform(get("/owners").param("page", page).param("telephone", telephone))
++				.andExpect(status().isOk())
++				.andExpect(model().attributeHasFieldErrorCode("owner", "telephone", "notFound"))
++				.andExpect(content().string(containsString("has not been found")))
++				.andExpect(view().name("owners/findOwners"));
++		}
++
++		verifyNoInteractions(this.owners);
++	}
++
++	@Test
++	void processFindFormPrefersTelephoneOverLastName() throws Exception {
++		when(this.owners.findByTelephone(eq("6085551023"), any(Pageable.class)))
++			.thenReturn(new PageImpl<>(List.of(george())));
++
++		mockMvc.perform(get("/owners").param("lastName", "Davis").param("telephone", "6085551023"))
++			.andExpect(redirectedUrl("/owners/" + TEST_OWNER_ID));
++
++		verify(this.owners, never()).findByLastNameStartingWith(anyString(), any(Pageable.class));
++	}
++
++	@Test
++	void processFindFormDoesNotFallBackToLastNameForImpossibleTelephone() throws Exception {
++		mockMvc.perform(get("/owners").param("lastName", "Franklin").param("telephone", "abc"))
++			.andExpect(status().isOk())
++			.andExpect(model().attributeHasFieldErrorCode("owner", "telephone", "notFound"))
++			.andExpect(view().name("owners/findOwners"));
++
++		verifyNoInteractions(this.owners);
++	}
++
++	@ParameterizedTest
++	@ValueSource(strings = { "", "   " })
++	void processFindFormWithBlankTelephoneSearchesByLastName(String telephone) throws Exception {
++		mockMvc.perform(get("/owners").param("lastName", "Franklin").param("telephone", telephone))
++			.andExpect(redirectedUrl("/owners/" + TEST_OWNER_ID));
++
++		verify(this.owners, never()).findByTelephone(anyString(), any(Pageable.class));
++	}
++
+ 	@Test
+ 	void initUpdateOwnerForm() throws Exception {
+ 		mockMvc.perform(get("/owners/{ownerId}/edit", TEST_OWNER_ID))
+diff --git a/apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/service/ClinicServiceTests.java b/apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/service/ClinicServiceTests.java
+index 96f90df..f906dc3 100644
+--- a/apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/service/ClinicServiceTests.java
++++ b/apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/service/ClinicServiceTests.java
+@@ -95,6 +95,16 @@ class ClinicServiceTests {
+ 		assertThat(owners).isEmpty();
+ 	}
+ 
++	@Test
++	void shouldFindOwnersByTelephone() {
++		Page<Owner> owners = this.owners.findByTelephone("6085551023", pageable);
++		assertThat(owners).extracting(Owner::getLastName).containsExactly("Franklin");
++
++		// only the complete number matches
++		owners = this.owners.findByTelephone("608555102", pageable);
++		assertThat(owners).isEmpty();
++	}
++
+ 	@Test
+ 	void shouldFindSingleOwnerWithPet() {
+ 		Optional<Owner> optionalOwner = this.owners.findById(1);

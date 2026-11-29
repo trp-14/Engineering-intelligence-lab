@@ -1,0 +1,476 @@
+diff --git a/legacy-lab/php-maintenance/includes/work_order_repository.php b/legacy-lab/php-maintenance/includes/work_order_repository.php
+new file mode 100644
+index 0000000..dce740f
+--- /dev/null
++++ b/legacy-lab/php-maintenance/includes/work_order_repository.php
+@@ -0,0 +1,32 @@
++<?php
++// Work order queries. Values reach the database only as bound parameters.
++// No closing PHP tag: this file must never add bytes to a page.
++
++require_once __DIR__ . '/db.php';
++
++/**
++ * @param int $id work order id
++ * @return array|null the work order with customer_name and customer_type, or null if there is none
++ */
++function find_work_order(int $id)
++{
++    $stmt = db()->prepare('SELECT w.*, c.name AS customer_name, c.customer_type FROM work_orders w JOIN customers c ON c.id = w.customer_id WHERE w.id = :id');
++    $stmt->bindValue(':id', $id, PDO::PARAM_INT);
++    $stmt->execute();
++    $rows = $stmt->fetchAll();
++
++    return count($rows) == 0 ? null : $rows[0];
++}
++
++/**
++ * @param int $work_order_id
++ * @return array item rows, empty if the work order has none
++ */
++function find_work_order_items(int $work_order_id)
++{
++    $stmt = db()->prepare('SELECT * FROM work_order_items WHERE work_order_id = :work_order_id');
++    $stmt->bindValue(':work_order_id', $work_order_id, PDO::PARAM_INT);
++    $stmt->execute();
++
++    return $stmt->fetchAll();
++}
+diff --git a/legacy-lab/php-maintenance/invoice.php b/legacy-lab/php-maintenance/invoice.php
+index c6f3e7e..5b3c504 100644
+--- a/legacy-lab/php-maintenance/invoice.php
++++ b/legacy-lab/php-maintenance/invoice.php
+@@ -1,17 +1,20 @@
+ <?php
+-// Invoice page. Typical legacy page: SQL, business logic and HTML in one file.
+-// Known issues (see legacy-lab/README.md): SQL built from $_GET, no output escaping.
+-require_once __DIR__ . '/includes/db.php';
++// Invoice page. Typical legacy page: business logic and HTML in one file.
++// Known issue: no output escaping.
++require_once __DIR__ . '/includes/work_order_repository.php';
+ require_once __DIR__ . '/includes/billing.php';
+ 
+-$id = $_GET['id'];
+-$wo = db_query("SELECT w.*, c.name AS customer_name, c.customer_type FROM work_orders w JOIN customers c ON c.id = w.customer_id WHERE w.id = " . $id);
+-if (count($wo) == 0) {
++// Only a plain string of digits is a work order id; anything else is "not found".
++$id = isset($_GET['id']) ? $_GET['id'] : null;
++$wo = null;
++if (is_string($id) && preg_match('/\A[0-9]+\z/', $id)) {
++    $wo = find_work_order((int) $id);
++}
++if ($wo === null) {
+     echo "Work order not found";
+     exit;
+ }
+-$wo = $wo[0];
+-$items = db_query("SELECT * FROM work_order_items WHERE work_order_id = " . $id);
++$items = find_work_order_items((int) $id);
+ $inv = calculate_invoice($items, $wo['customer_type'], $wo['is_rush'] == 1);
+ ?>
+ <html>
+diff --git a/legacy-lab/php-maintenance/tests/characterization/InvoicePageCharacterizationTest.php b/legacy-lab/php-maintenance/tests/characterization/InvoicePageCharacterizationTest.php
+new file mode 100644
+index 0000000..27fc54f
+--- /dev/null
++++ b/legacy-lab/php-maintenance/tests/characterization/InvoicePageCharacterizationTest.php
+@@ -0,0 +1,133 @@
++<?php
++use PHPUnit\Framework\TestCase;
++
++/**
++ * Characterization (golden master) tests for invoice.php. Other systems scrape
++ * this page, so its output is compared byte for byte.
++ *
++ * The files in golden/ were recorded from the page as it was before the SEC-131
++ * refactor. A mismatch means the scraped output changed: do not re-record them
++ * just to make a test pass.
++ */
++class InvoicePageCharacterizationTest extends TestCase
++{
++    private const NOT_FOUND = 'Work order not found';
++
++    private static $dbPath;
++
++    public static function setUpBeforeClass(): void
++    {
++        $root = dirname(__DIR__, 2);
++        self::$dbPath = tempnam(sys_get_temp_dir(), 'inv');
++        $pdo = new PDO('sqlite:' . self::$dbPath);
++        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
++        $pdo->exec(file_get_contents($root . '/schema.sql'));
++        $pdo->exec(file_get_contents($root . '/tests/fixtures/invoice_edge_cases.sql'));
++    }
++
++    public static function tearDownAfterClass(): void
++    {
++        unlink(self::$dbPath);
++    }
++
++    private function render(array $get): string
++    {
++        $command = array(
++            PHP_BINARY,
++            // Any warning or notice becomes part of the output and fails the comparison.
++            '-d', 'display_errors=1',
++            '-d', 'error_reporting=-1',
++            dirname(__DIR__) . '/support/render_invoice.php',
++            self::$dbPath,
++            base64_encode(json_encode((object) $get)),
++        );
++        $process = proc_open($command, array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
++        $this->assertIsResource($process);
++        $stdout = stream_get_contents($pipes[1]);
++        $stderr = stream_get_contents($pipes[2]);
++        fclose($pipes[1]);
++        fclose($pipes[2]);
++
++        $this->assertSame(0, proc_close($process), $stdout . $stderr);
++        $this->assertSame('', $stderr);
++
++        return $stdout;
++    }
++
++    private static function golden(int $id): string
++    {
++        return file_get_contents(__DIR__ . '/golden/invoice_' . $id . '.html');
++    }
++
++    public static function workOrders(): array
++    {
++        return array(
++            'standard customer'          => array(1041),
++            'contract customer'          => array(1042),
++            'contract customer, rush'    => array(1043),
++            'standard customer, rush'    => array(2001),
++            'no items'                   => array(2002),
++            'markup characters'          => array(2003),
++            'large amounts and rounding' => array(2004),
++        );
++    }
++
++    /** @dataProvider workOrders */
++    public function test_page_output_is_unchanged(int $id)
++    {
++        $this->assertSame(self::golden($id), $this->render(array('id' => (string) $id)));
++    }
++
++    public function test_leading_zeros_still_find_the_work_order()
++    {
++        $this->assertSame(self::golden(1041), $this->render(array('id' => '001041')));
++    }
++
++    public static function rejectedRequests(): array
++    {
++        return array(
++            'missing'              => array(array()),
++            'empty'                => array(array('id' => '')),
++            'unknown id'           => array(array('id' => '9999')),
++            'zero'                 => array(array('id' => '0')),
++            'beyond integer range' => array(array('id' => '99999999999999999999999')),
++            'text'                 => array(array('id' => 'abc')),
++            'column name'          => array(array('id' => 'w.id')),
++            'digits then text'     => array(array('id' => '1041abc')),
++            'negative'             => array(array('id' => '-1041')),
++            'plus sign'            => array(array('id' => '+1041')),
++            'decimal'              => array(array('id' => '1041.0')),
++            'exponent'             => array(array('id' => '1.041e3')),
++            'hexadecimal'          => array(array('id' => '0x411')),
++            'leading space'        => array(array('id' => ' 1041')),
++            'trailing newline'     => array(array('id' => "1041\n")),
++            'null byte'            => array(array('id' => "1041\0")),
++            'array'                => array(array('id' => array('1041'))),
++            'always true'          => array(array('id' => '1041 OR 1=1')),
++            'quote'                => array(array('id' => "1041'")),
++            'comment'              => array(array('id' => '1041 --')),
++            'union'                => array(array('id' => "0 UNION SELECT 1, 'x', 2, 0, 'open', 'x', 'standard'")),
++            'stacked statement'    => array(array('id' => '1041; DROP TABLE work_orders')),
++            'subquery'             => array(array('id' => '(SELECT MIN(id) FROM work_orders)')),
++        );
++    }
++
++    public function test_invoice_page_contains_no_sql()
++    {
++        $source = file_get_contents(dirname(__DIR__, 2) . '/invoice.php');
++
++        $this->assertDoesNotMatchRegularExpression(
++            '/\b(SELECT|INSERT|UPDATE|DELETE)\b|\bdb_query\b|\bdb\(\)|->(query|prepare|exec)\b/i',
++            $source
++        );
++    }
++
++    /** @dataProvider rejectedRequests */
++    public function test_bad_id_shows_not_found(array $get)
++    {
++        $before = hash_file('sha256', self::$dbPath);
++
++        $this->assertSame(self::NOT_FOUND, $this->render($get));
++        $this->assertSame($before, hash_file('sha256', self::$dbPath));
++    }
++}
+diff --git a/legacy-lab/php-maintenance/tests/characterization/golden/invoice_1041.html b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_1041.html
+new file mode 100644
+index 0000000..ee7b589
+--- /dev/null
++++ b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_1041.html
+@@ -0,0 +1,29 @@
++<html>
++<head><title>Invoice WO-1041</title></head>
++<body>
++<h1>Invoice WO-1041</h1>
++<p>Customer: Bayan Lepas Tooling (standard)</p>
++<table border="1">
++  <tr><th>Item</th><th>Type</th><th>Qty</th><th>Unit price</th><th>Line</th></tr>
++    <tr>
++    <td>Spindle inspection</td>
++    <td>labour</td>
++    <td>2</td>
++    <td>MYR 150.00</td>
++    <td>MYR 300.00</td>
++  </tr>
++    <tr>
++    <td>Bearing 6204</td>
++    <td>part</td>
++    <td>4</td>
++    <td>MYR 35.50</td>
++    <td>MYR 142.00</td>
++  </tr>
++  </table>
++<p>Labour: MYR 300.00</p>
++<p>Parts: MYR 142.00</p>
++<p>Net: MYR 442.00</p>
++<p>VAT: MYR 48.62</p>
++<p><b>Total: MYR 490.62</b></p>
++</body>
++</html>
+diff --git a/legacy-lab/php-maintenance/tests/characterization/golden/invoice_1042.html b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_1042.html
+new file mode 100644
+index 0000000..83440d3
+--- /dev/null
++++ b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_1042.html
+@@ -0,0 +1,29 @@
++<html>
++<head><title>Invoice WO-1042</title></head>
++<body>
++<h1>Invoice WO-1042</h1>
++<p>Customer: Penang Wafer Fab (contract)</p>
++<table border="1">
++  <tr><th>Item</th><th>Type</th><th>Qty</th><th>Unit price</th><th>Line</th></tr>
++    <tr>
++    <td>Chiller service</td>
++    <td>labour</td>
++    <td>3</td>
++    <td>MYR 150.00</td>
++    <td>MYR 450.00</td>
++  </tr>
++    <tr>
++    <td>Coolant filter</td>
++    <td>part</td>
++    <td>2</td>
++    <td>MYR 80.00</td>
++    <td>MYR 160.00</td>
++  </tr>
++  </table>
++<p>Labour: MYR 405.00</p>
++<p>Parts: MYR 160.00</p>
++<p>Net: MYR 565.00</p>
++<p>VAT: MYR 62.15</p>
++<p><b>Total: MYR 627.15</b></p>
++</body>
++</html>
+diff --git a/legacy-lab/php-maintenance/tests/characterization/golden/invoice_1043.html b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_1043.html
+new file mode 100644
+index 0000000..ee22d08
+--- /dev/null
++++ b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_1043.html
+@@ -0,0 +1,22 @@
++<html>
++<head><title>Invoice WO-1043</title></head>
++<body>
++<h1>Invoice WO-1043</h1>
++<p>Customer: Penang Wafer Fab (contract)</p>
++<table border="1">
++  <tr><th>Item</th><th>Type</th><th>Qty</th><th>Unit price</th><th>Line</th></tr>
++    <tr>
++    <td>Emergency pump repair</td>
++    <td>labour</td>
++    <td>1.5</td>
++    <td>MYR 180.00</td>
++    <td>MYR 270.00</td>
++  </tr>
++  </table>
++<p>Labour: MYR 303.75</p>
++<p>Parts: MYR 0.00</p>
++<p>Net: MYR 303.75</p>
++<p>VAT: MYR 33.41</p>
++<p><b>Total: MYR 337.16</b></p>
++</body>
++</html>
+diff --git a/legacy-lab/php-maintenance/tests/characterization/golden/invoice_2001.html b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_2001.html
+new file mode 100644
+index 0000000..2796df4
+--- /dev/null
++++ b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_2001.html
+@@ -0,0 +1,29 @@
++<html>
++<head><title>Invoice WO-2001</title></head>
++<body>
++<h1>Invoice WO-2001</h1>
++<p>Customer: Bayan Lepas Tooling (standard)</p>
++<table border="1">
++  <tr><th>Item</th><th>Type</th><th>Qty</th><th>Unit price</th><th>Line</th></tr>
++    <tr>
++    <td>Gearbox rebuild</td>
++    <td>labour</td>
++    <td>2</td>
++    <td>MYR 100.00</td>
++    <td>MYR 200.00</td>
++  </tr>
++    <tr>
++    <td>Seal kit</td>
++    <td>part</td>
++    <td>1</td>
++    <td>MYR 50.00</td>
++    <td>MYR 50.00</td>
++  </tr>
++  </table>
++<p>Labour: MYR 250.00</p>
++<p>Parts: MYR 50.00</p>
++<p>Net: MYR 300.00</p>
++<p>VAT: MYR 33.00</p>
++<p><b>Total: MYR 333.00</b></p>
++</body>
++</html>
+diff --git a/legacy-lab/php-maintenance/tests/characterization/golden/invoice_2002.html b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_2002.html
+new file mode 100644
+index 0000000..a324265
+--- /dev/null
++++ b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_2002.html
+@@ -0,0 +1,15 @@
++<html>
++<head><title>Invoice WO-2002</title></head>
++<body>
++<h1>Invoice WO-2002</h1>
++<p>Customer: Bayan Lepas Tooling (standard)</p>
++<table border="1">
++  <tr><th>Item</th><th>Type</th><th>Qty</th><th>Unit price</th><th>Line</th></tr>
++  </table>
++<p>Labour: MYR 0.00</p>
++<p>Parts: MYR 0.00</p>
++<p>Net: MYR 0.00</p>
++<p>VAT: MYR 0.00</p>
++<p><b>Total: MYR 0.00</b></p>
++</body>
++</html>
+diff --git a/legacy-lab/php-maintenance/tests/characterization/golden/invoice_2003.html b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_2003.html
+new file mode 100644
+index 0000000..184a451
+--- /dev/null
++++ b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_2003.html
+@@ -0,0 +1,22 @@
++<html>
++<head><title>Invoice WO-2003</title></head>
++<body>
++<h1>Invoice WO-2003</h1>
++<p>Customer: Kulim <Precision> & "Sons" O'Brien (standard)</p>
++<table border="1">
++  <tr><th>Item</th><th>Type</th><th>Qty</th><th>Unit price</th><th>Line</th></tr>
++    <tr>
++    <td><b>Valve</b> & "O-ring" 1/2'</td>
++    <td>part</td>
++    <td>1</td>
++    <td>MYR 12.50</td>
++    <td>MYR 12.50</td>
++  </tr>
++  </table>
++<p>Labour: MYR 0.00</p>
++<p>Parts: MYR 12.50</p>
++<p>Net: MYR 12.50</p>
++<p>VAT: MYR 1.38</p>
++<p><b>Total: MYR 13.88</b></p>
++</body>
++</html>
+diff --git a/legacy-lab/php-maintenance/tests/characterization/golden/invoice_2004.html b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_2004.html
+new file mode 100644
+index 0000000..599032f
+--- /dev/null
++++ b/legacy-lab/php-maintenance/tests/characterization/golden/invoice_2004.html
+@@ -0,0 +1,36 @@
++<html>
++<head><title>Invoice WO-2004</title></head>
++<body>
++<h1>Invoice WO-2004</h1>
++<p>Customer: Perai Ã…ngstrÃ¶m Sdn Bhd (contract)</p>
++<table border="1">
++  <tr><th>Item</th><th>Type</th><th>Qty</th><th>Unit price</th><th>Line</th></tr>
++    <tr>
++    <td>LÃ­nea de montaje â€“ overhaul</td>
++    <td>labour</td>
++    <td>0.25</td>
++    <td>MYR 120.00</td>
++    <td>MYR 30.00</td>
++  </tr>
++    <tr>
++    <td>Calibration</td>
++    <td>labour</td>
++    <td>7.333</td>
++    <td>MYR 99.99</td>
++    <td>MYR 733.23</td>
++  </tr>
++    <tr>
++    <td>Servo motor</td>
++    <td>part</td>
++    <td>3</td>
++    <td>MYR 12,345.68</td>
++    <td>MYR 37,037.03</td>
++  </tr>
++  </table>
++<p>Labour: MYR 858.63</p>
++<p>Parts: MYR 37,037.03</p>
++<p>Net: MYR 37,895.66</p>
++<p>VAT: MYR 4,168.52</p>
++<p><b>Total: MYR 42,064.18</b></p>
++</body>
++</html>
+diff --git a/legacy-lab/php-maintenance/tests/fixtures/invoice_edge_cases.sql b/legacy-lab/php-maintenance/tests/fixtures/invoice_edge_cases.sql
+new file mode 100644
+index 0000000..b3b7270
+--- /dev/null
++++ b/legacy-lab/php-maintenance/tests/fixtures/invoice_edge_cases.sql
+@@ -0,0 +1,19 @@
++-- Extra rows for the invoice page tests, loaded on top of schema.sql.
++INSERT INTO customers VALUES
++  (3, 'Kulim <Precision> & "Sons" O''Brien', 'standard'),
++  (4, 'Perai Ã…ngstrÃ¶m Sdn Bhd', 'contract');
++
++INSERT INTO work_orders VALUES
++  (2001, 'WO-2001', 2, 1, 'open'),    -- standard customer, rush
++  (2002, 'WO-2002', 2, 0, 'open'),    -- no items
++  (2003, 'WO-2003', 3, 0, 'open'),    -- markup characters, printed unescaped today
++  (2004, 'WO-2004', 4, 1, 'closed');  -- contract + rush, large amounts, rounding
++
++INSERT INTO work_order_items (id, work_order_id, type, description, qty, unit_price) VALUES
++  (101, 2001, 'labour', 'Gearbox rebuild',            '2',     '100.00'),
++  (102, 2001, 'part',   'Seal kit',                   '1',     '50.00'),
++  (103, 2003, 'part',   '<b>Valve</b> & "O-ring" 1/2''', '1',  '12.5'),
++  -- inserted out of id order
++  (106, 2004, 'part',   'Servo motor',                '3',     '12345.678'),
++  (104, 2004, 'labour', 'LÃ­nea de montaje â€“ overhaul', '0.25', '120'),
++  (105, 2004, 'labour', 'Calibration',                '7.333', '99.99');
+diff --git a/legacy-lab/php-maintenance/tests/support/render_invoice.php b/legacy-lab/php-maintenance/tests/support/render_invoice.php
+new file mode 100644
+index 0000000..427adf7
+--- /dev/null
++++ b/legacy-lab/php-maintenance/tests/support/render_invoice.php
+@@ -0,0 +1,11 @@
++<?php
++// Test harness: runs invoice.php in its own PHP process (the page calls exit)
++// against a throwaway database.
++// Usage: php render_invoice.php <db path> <base64 of JSON-encoded $_GET>
++require dirname(__DIR__, 2) . '/config.php';
++
++// db.php uses require_once on config.php, so this override survives.
++$CONFIG['db_path'] = $argv[1];
++$_GET = json_decode(base64_decode($argv[2]), true);
++
++require dirname(__DIR__, 2) . '/invoice.php';

@@ -1,0 +1,81 @@
+diff --git a/legacy-lab/php-maintenance/includes/billing.php b/legacy-lab/php-maintenance/includes/billing.php
+index 68605de..3378ee8 100644
+--- a/legacy-lab/php-maintenance/includes/billing.php
++++ b/legacy-lab/php-maintenance/includes/billing.php
+@@ -49,7 +49,9 @@ function calculate_invoice($items, $customer_type, $is_rush = false)
+     }
+ 
+     $net = round($labour + $parts, 2);
+-    $tax = round(($labour + $parts) * $CONFIG['vat_rate'], 2);
++    // VAT is calculated on the net as invoiced (rounded to cents), not on the
++    // unrounded sum, so that the printed net and VAT always agree (FIN-233).
++    $tax = round($net * $CONFIG['vat_rate'], 2);
+ 
+     return array(
+         'labour' => round($labour, 2),
+diff --git a/legacy-lab/php-maintenance/tests/BillingVatRoundingTest.php b/legacy-lab/php-maintenance/tests/BillingVatRoundingTest.php
+new file mode 100644
+index 0000000..24695ae
+--- /dev/null
++++ b/legacy-lab/php-maintenance/tests/BillingVatRoundingTest.php
+@@ -0,0 +1,60 @@
++<?php
++use PHPUnit\Framework\TestCase;
++
++/**
++ * FIN-233: VAT is charged on the net amount as invoiced (rounded to cents),
++ * using normal half-up rounding. It is not rounded up unconditionally.
++ */
++class BillingVatRoundingTest extends TestCase
++{
++    private static function labour($qty, $price) { return array('type' => 'labour', 'qty' => $qty, 'unit_price' => $price); }
++    private static function part($qty, $price)   { return array('type' => 'part',   'qty' => $qty, 'unit_price' => $price); }
++
++    public function test_wo_2051_vat_is_charged_on_the_invoiced_net()
++    {
++        // Unrounded net 477.13625: VAT on it is 52.48, VAT on 477.14 is 52.49.
++        $inv = calculate_invoice(array(self::labour('3.25', '158.85'), self::part('1', '12.50')), 'contract');
++        $this->assertSame(array('labour' => 464.64, 'parts' => 12.5, 'net' => 477.14, 'tax' => 52.49, 'total' => 529.63), $inv);
++    }
++
++    public function test_vat_below_half_a_cent_is_not_rounded_up()
++    {
++        // 11% of 100.01 = 11.0011
++        $inv = calculate_invoice(array(self::part('1', '100.01')), 'standard');
++        $this->assertSame(11.0, $inv['tax']);
++        $this->assertSame(111.01, $inv['total']);
++    }
++
++    public function test_vat_follows_the_invoiced_net_when_net_rounds_down()
++    {
++        // Unrounded net 100.5925: VAT on it would be 11.07, but 11% of the
++        // invoiced 100.59 is 11.0649.
++        $inv = calculate_invoice(array(self::labour('0.25', '402.37')), 'standard');
++        $this->assertSame(100.59, $inv['net']);
++        $this->assertSame(11.06, $inv['tax']);
++        $this->assertSame(111.65, $inv['total']);
++    }
++
++    public function test_half_a_cent_of_vat_rounds_up()
++    {
++        // 11% of 0.50 = 0.055
++        $inv = calculate_invoice(array(self::part('1', '0.50')), 'standard');
++        $this->assertSame(0.06, $inv['tax']);
++        $this->assertSame(0.56, $inv['total']);
++    }
++
++    public function test_vat_is_exact_half_up_for_every_net_up_to_10000()
++    {
++        $wrong = array();
++        for ($cents = 0; $cents <= 1000000; $cents++) {
++            $price = sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
++            $inv = calculate_invoice(array(self::part('1', $price)), 'standard');
++            $expected = intdiv($cents * 11 + 50, 100); // integer arithmetic, in cents
++            if ((int) round($inv['tax'] * 100) !== $expected
++                || (int) round($inv['total'] * 100) !== $cents + $expected) {
++                $wrong[] = $price;
++            }
++        }
++        $this->assertSame(array(), array_slice($wrong, 0, 10));
++    }
++}

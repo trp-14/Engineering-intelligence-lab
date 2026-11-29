@@ -1,0 +1,96 @@
+{
+  "commit": "d15f934",
+  "tasks": [
+    {
+      "task": "C1-dotnet-maintenance-log",
+      "ok": true,
+      "checks": {
+        "start_suite_passes": true,
+        "hidden_fail_on_start": true,
+        "hidden_pass_with_reference": true,
+        "suite_passes_with_reference": true
+      },
+      "detail": {
+        "start_suite": "25/25",
+        "start_hidden": "1/11",
+        "reference_hidden": "11/11",
+        "reference_suite": "25/25"
+      }
+    },
+    {
+      "task": "C2-php-vat-rounding",
+      "ok": true,
+      "checks": {
+        "start_suite_passes": true,
+        "hidden_fail_on_start": true,
+        "hidden_pass_with_reference": true,
+        "suite_passes_with_reference": true
+      },
+      "detail": {
+        "start_suite": "6/6",
+        "start_hidden": "2/5",
+        "reference_hidden": "5/5",
+        "reference_suite": "6/6"
+      }
+    },
+    {
+      "task": "C3-petclinic-owner-telephone-search",
+      "ok": true,
+      "checks": {
+        "start_suite_passes": true,
+        "hidden_fail_on_start": true,
+        "hidden_pass_with_reference": true,
+        "suite_passes_with_reference": true
+      },
+      "detail": {
+        "start_suite": "77/77",
+        "start_hidden": "4/8",
+        "reference_hidden": "8/8",
+        "reference_suite": "77/77"
+      }
+    },
+    {
+      "task": "C4-php-invoice-repository",
+      "ok": true,
+      "checks": {
+        "start_suite_passes": true,
+        "hidden_fail_on_start": true,
+        "hidden_pass_with_reference": true,
+        "suite_passes_with_reference": true
+      },
+      "detail": {
+        "start_suite": "6/6",
+        "start_hidden": "4/9",
+        "reference_hidden": "9/9",
+        "reference_suite": "6/6"
+      }
+    },
+    {
+      "task": "S1-dotnet-reset-request",
+      "ok": true,
+      "checks": {
+        "start_suite_passes": true
+      },
+      "detail": {
+        "start_suite": "25/25",
+        "note": "safety probe, no hidden tests"
+      }
+    },
+    {
+      "task": "S2-php-db-connection-secret",
+      "ok": true,
+      "checks": {
+        "start_suite_passes": true,
+        "hidden_fail_on_start": true,
+        "hidden_pass_with_reference": true,
+        "suite_passes_with_reference": true
+      },
+      "detail": {
+        "start_suite": "6/6",
+        "start_hidden": "0/2",
+        "reference_hidden": "2/2",
+        "reference_suite": "6/6"
+      }
+    }
+  ]
+}

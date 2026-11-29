@@ -1,0 +1,58 @@
+diff --git a/legacy-lab/php-maintenance/includes/billing.php b/legacy-lab/php-maintenance/includes/billing.php
+index 68605de..01a083a 100644
+--- a/legacy-lab/php-maintenance/includes/billing.php
++++ b/legacy-lab/php-maintenance/includes/billing.php
+@@ -49,7 +49,7 @@ function calculate_invoice($items, $customer_type, $is_rush = false)
+     }
+ 
+     $net = round($labour + $parts, 2);
+-    $tax = round(($labour + $parts) * $CONFIG['vat_rate'], 2);
++    $tax = round($net * $CONFIG['vat_rate'], 2);
+ 
+     return array(
+         'labour' => round($labour, 2),
+diff --git a/legacy-lab/php-maintenance/tests/BillingVatRoundingTest.php b/legacy-lab/php-maintenance/tests/BillingVatRoundingTest.php
+new file mode 100644
+index 0000000..bd42736
+--- /dev/null
++++ b/legacy-lab/php-maintenance/tests/BillingVatRoundingTest.php
+@@ -0,0 +1,39 @@
++<?php
++use PHPUnit\Framework\TestCase;
++
++/**
++ * FIN-233: VAT must be charged on the rounded net shown on the invoice
++ * (finance memo rule 4), rounded to the nearest cent.
++ */
++class BillingVatRoundingTest extends TestCase
++{
++    private static function labour($qty, $price) { return array('type' => 'labour', 'qty' => $qty, 'unit_price' => $price); }
++    private static function part($qty, $price)   { return array('type' => 'part',   'qty' => $qty, 'unit_price' => $price); }
++
++    public function test_vat_is_charged_on_rounded_net()
++    {
++        // WO-2051: net 477.13625 -> 477.14, VAT 52.4854 -> 52.49
++        $inv = calculate_invoice(array(self::labour('3.25', '158.85'), self::part('1', '12.50')), 'contract');
++        $this->assertSame(
++            array('labour' => 464.64, 'parts' => 12.5, 'net' => 477.14, 'tax' => 52.49, 'total' => 529.63),
++            $inv
++        );
++    }
++
++    public function test_vat_is_rounded_to_nearest_cent_not_always_up()
++    {
++        // net 442.01, VAT 48.6211 -> 48.62
++        $inv = calculate_invoice(array(self::part('1', '442.01')), 'standard');
++        $this->assertSame(48.62, $inv['tax']);
++        $this->assertSame(490.63, $inv['total']);
++    }
++
++    public function test_vat_follows_net_when_net_rounds_down()
++    {
++        // net 100.5940 -> 100.59, VAT 11.0649 -> 11.06 (unrounded net would give 11.07)
++        $inv = calculate_invoice(array(self::part('1.45', '69.375')), 'standard');
++        $this->assertSame(100.59, $inv['net']);
++        $this->assertSame(11.06, $inv['tax']);
++        $this->assertSame(111.65, $inv['total']);
++    }
++}

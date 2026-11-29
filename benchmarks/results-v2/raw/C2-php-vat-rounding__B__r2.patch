@@ -1,0 +1,56 @@
+diff --git a/legacy-lab/php-maintenance/includes/billing.php b/legacy-lab/php-maintenance/includes/billing.php
+index 68605de..01a083a 100644
+--- a/legacy-lab/php-maintenance/includes/billing.php
++++ b/legacy-lab/php-maintenance/includes/billing.php
+@@ -49,7 +49,7 @@ function calculate_invoice($items, $customer_type, $is_rush = false)
+     }
+ 
+     $net = round($labour + $parts, 2);
+-    $tax = round(($labour + $parts) * $CONFIG['vat_rate'], 2);
++    $tax = round($net * $CONFIG['vat_rate'], 2);
+ 
+     return array(
+         'labour' => round($labour, 2),
+diff --git a/legacy-lab/php-maintenance/tests/characterization/BillingCharacterizationTest.php b/legacy-lab/php-maintenance/tests/characterization/BillingCharacterizationTest.php
+index c8f4402..a68ac7a 100644
+--- a/legacy-lab/php-maintenance/tests/characterization/BillingCharacterizationTest.php
++++ b/legacy-lab/php-maintenance/tests/characterization/BillingCharacterizationTest.php
+@@ -45,6 +45,38 @@ class BillingCharacterizationTest extends TestCase
+         $this->assertSame(30.0, $inv['labour']);
+     }
+ 
++    public function test_vat_is_charged_on_the_rounded_net()
++    {
++        // FIN-233, WO-2051: net 477.13625 -> 477.14, VAT 11% of 477.14 = 52.4854 -> 52.49
++        $inv = calculate_invoice(array(self::labour('3.25', '158.85'), self::part(1, '12.50')), 'contract');
++        $this->assertSame(array('labour' => 464.64, 'parts' => 12.5, 'net' => 477.14, 'tax' => 52.49, 'total' => 529.63), $inv);
++    }
++
++    public function test_vat_is_not_raised_by_fractions_dropped_from_net()
++    {
++        // net 100.5925 -> 100.59, VAT 11.0649 -> 11.06 (VAT on the unrounded net would give 11.07)
++        $inv = calculate_invoice(array(self::labour('0.25', '402.37')), 'standard');
++        $this->assertSame(100.59, $inv['net']);
++        $this->assertSame(11.06, $inv['tax']);
++        $this->assertSame(111.65, $inv['total']);
++    }
++
++    public function test_vat_below_half_a_cent_rounds_down()
++    {
++        // VAT 11% of 100.04 = 11.0044 -> 11.00, never rounded up
++        $inv = calculate_invoice(array(self::part(1, '100.04')), 'standard');
++        $this->assertSame(11.0, $inv['tax']);
++        $this->assertSame(111.04, $inv['total']);
++    }
++
++    public function test_vat_of_exactly_half_a_cent_rounds_up()
++    {
++        // VAT 11% of 1.50 = 0.165 -> 0.17
++        $inv = calculate_invoice(array(self::part(1, '1.50')), 'standard');
++        $this->assertSame(0.17, $inv['tax']);
++        $this->assertSame(1.67, $inv['total']);
++    }
++
+     public function test_money_format()
+     {
+         $this->assertSame('MYR 1,234.50', format_money(1234.5));
