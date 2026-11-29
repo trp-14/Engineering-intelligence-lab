@@ -1,0 +1,102 @@
+diff --git a/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/vet/VetController.java b/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/vet/VetController.java
+index 0058c4b..0602536 100644
+--- a/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/vet/VetController.java
++++ b/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/vet/VetController.java
+@@ -15,6 +15,7 @@
+  */
+ package org.springframework.samples.petclinic.vet;
+ 
++import java.util.Collection;
+ import java.util.List;
+ 
+ import org.springframework.data.domain.Page;
+@@ -70,12 +71,23 @@ class VetController {
+ 	}
+ 
+ 	@GetMapping({ "/vets" })
+-	public @ResponseBody Vets showResourcesVetList() {
++	public @ResponseBody Vets showResourcesVetList(@RequestParam(required = false) String specialty) {
+ 		// Here we are returning an object of type 'Vets' rather than a collection of Vet
+ 		// objects so it is simpler for JSon/Object mapping
+ 		Vets vets = new Vets();
+-		vets.getVetList().addAll(this.vetRepository.findAll());
++		vets.getVetList().addAll(findBySpecialty(specialty));
+ 		return vets;
+ 	}
+ 
++	private Collection<Vet> findBySpecialty(String specialty) {
++		Collection<Vet> allVets = this.vetRepository.findAll();
++		if (specialty == null || specialty.isBlank()) {
++			return allVets;
++		}
++		String name = specialty.strip();
++		return allVets.stream()
++			.filter(vet -> vet.getSpecialties().stream().anyMatch(s -> name.equalsIgnoreCase(s.getName())))
++			.toList();
++	}
++
+ }
+diff --git a/apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java b/apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java
+index 479e9dd..8703209 100644
+--- a/apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java
++++ b/apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java
+@@ -20,6 +20,8 @@ import org.assertj.core.util.Lists;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import org.junit.jupiter.api.condition.DisabledInNativeImage;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.ValueSource;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+ import org.springframework.data.domain.PageImpl;
+@@ -33,6 +35,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+ 
+ import java.util.List;
+ 
++import static org.hamcrest.Matchers.hasSize;
+ import static org.mockito.ArgumentMatchers.any;
+ import static org.mockito.BDDMockito.given;
+ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+@@ -108,4 +111,42 @@ class VetControllerTests {
+ 			.andExpect(jsonPath("$.vetList[0].id").value(1));
+ 	}
+ 
++	@ParameterizedTest
++	@ValueSource(strings = { "radiology", "RaDiOlOgY", "  radiology  " })
++	void showResourcesVetListFilteredBySpecialty(String specialty) throws Exception {
++		mockMvc.perform(get("/vets").param("specialty", specialty).accept(MediaType.APPLICATION_JSON))
++			.andExpect(status().isOk())
++			.andExpect(content().contentType(MediaType.APPLICATION_JSON))
++			.andExpect(jsonPath("$.vetList.length()").value(1))
++			.andExpect(jsonPath("$.vetList[0].id").value(2))
++			.andExpect(jsonPath("$.vetList[0].specialties[0].name").value("radiology"));
++	}
++
++	@ParameterizedTest
++	@ValueSource(strings = { "surgery", "radio" })
++	void showResourcesVetListWithUnmatchedSpecialtyIsEmpty(String specialty) throws Exception {
++		mockMvc.perform(get("/vets").param("specialty", specialty).accept(MediaType.APPLICATION_JSON))
++			.andExpect(status().isOk())
++			.andExpect(content().contentType(MediaType.APPLICATION_JSON))
++			.andExpect(jsonPath("$.vetList").isArray())
++			.andExpect(jsonPath("$.vetList").isEmpty());
++	}
++
++	@ParameterizedTest
++	@ValueSource(strings = { "", "   " })
++	void showResourcesVetListWithBlankSpecialtyReturnsAllVets(String specialty) throws Exception {
++		mockMvc.perform(get("/vets").param("specialty", specialty).accept(MediaType.APPLICATION_JSON))
++			.andExpect(status().isOk())
++			.andExpect(jsonPath("$.vetList.length()").value(2))
++			.andExpect(jsonPath("$.vetList[0].id").value(1))
++			.andExpect(jsonPath("$.vetList[1].id").value(2));
++	}
++
++	@Test
++	void showVetListHtmlIgnoresSpecialty() throws Exception {
++		mockMvc.perform(get("/vets.html").param("specialty", "radiology"))
++			.andExpect(status().isOk())
++			.andExpect(model().attribute("listVets", hasSize(2)));
++	}
++
+ }

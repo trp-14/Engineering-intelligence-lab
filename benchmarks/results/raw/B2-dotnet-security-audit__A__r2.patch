@@ -1,0 +1,162 @@
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs
+index 4a6410e..5190a37 100644
+--- a/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs
+@@ -49,12 +49,14 @@ public sealed class AssetRepository
+         var sql = $"SELECT {Columns} FROM assets WHERE 1 = 1";
+         if (location is not null)
+         {
+-            sql += " AND location = '" + location + "'";
++            sql += " AND location = @location";
++            command.Parameters.AddWithValue("@location", location);
+         }
+ 
+         if (category is not null)
+         {
+-            sql += " AND category = '" + category + "'";
++            sql += " AND category = @category";
++            command.Parameters.AddWithValue("@category", category);
+         }
+ 
+         command.CommandText = sql + " ORDER BY tag";
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs
+index cc534ad..9075142 100644
+--- a/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs
+@@ -96,7 +96,7 @@ public static partial class AssetEndpoints
+                 repo.UpdateStatus(id, AssetStatus.Retired);
+                 return Results.NoContent();
+             })
+-            .RequireAuthorization(Policies.CanView);
++            .RequireAuthorization(Policies.CanManage);
+     }
+ 
+     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+diff --git a/apps/enterprise-assets/tests/EnterpriseAssets.Tests/SecurityTests.cs b/apps/enterprise-assets/tests/EnterpriseAssets.Tests/SecurityTests.cs
+new file mode 100644
+index 0000000..d1f8289
+--- /dev/null
++++ b/apps/enterprise-assets/tests/EnterpriseAssets.Tests/SecurityTests.cs
+@@ -0,0 +1,122 @@
++using System.Net;
++using System.Net.Http.Json;
++using EnterpriseAssets.Api.Domain;
++
++namespace EnterpriseAssets.Tests;
++
++/// <summary>Regression tests for the penetration-test findings in ticket SEC-118.</summary>
++public class SecurityTests : IDisposable
++{
++    private readonly AssetsApiFactory _factory = new();
++
++    public void Dispose() => _factory.Dispose();
++
++    // Finding 1: SQL injection in asset search.
++
++    [Theory]
++    [InlineData("location", "x' OR '1'='1")]
++    [InlineData("category", "x' OR '1'='1")]
++    [InlineData("location", "x' OR 1=1 --")]
++    [InlineData("category", "x' UNION SELECT id, tag, name, category, location, status, purchase_cost, salvage_value, useful_life_months, purchase_date FROM assets --")]
++    [InlineData("location", "O'Brien Lab")]
++    [InlineData("category", "'")]
++    public async Task search_treats_quotes_and_sql_as_plain_text(string parameter, string value)
++    {
++        var response = await _factory.ClientWithKey(AssetsApiFactory.ViewerKey)
++            .GetAsync($"/api/assets/search?{parameter}={Uri.EscapeDataString(value)}");
++
++        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
++        Assert.Empty((await response.Content.ReadFromJsonAsync<List<Asset>>())!);
++    }
++
++    [Fact]
++    public async Task search_cannot_run_additional_statements()
++    {
++        var client = _factory.ClientWithKey(AssetsApiFactory.ViewerKey);
++        var before = await client.GetFromJsonAsync<List<Asset>>("/api/assets");
++
++        var value = "x'; UPDATE assets SET status = 'Retired'; --";
++        var response = await client.GetAsync($"/api/assets/search?location={Uri.EscapeDataString(value)}");
++
++        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
++        Assert.Equal(before, await client.GetFromJsonAsync<List<Asset>>("/api/assets"));
++    }
++
++    [Fact]
++    public async Task search_finds_a_location_containing_an_apostrophe()
++    {
++        var manager = _factory.ClientWithKey(AssetsApiFactory.ManagerKey);
++        var request = new CreateAssetRequest("AST-0200", "Microscope", "IT", "O'Brien Lab", 1000m, 0m, 36, new DateOnly(2025, 1, 1));
++        var created = await manager.PostAsJsonAsync("/api/assets", request);
++        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
++
++        var found = await manager.GetFromJsonAsync<List<Asset>>(
++            $"/api/assets/search?location={Uri.EscapeDataString("O'Brien Lab")}&category=IT");
++
++        Assert.Equal("AST-0200", Assert.Single(found!).Tag);
++    }
++
++    // Behaviour of normal searches that the fix must preserve.
++
++    [Theory]
++    [InlineData("", "AST-0001,AST-0002,AST-0003,AST-0004,AST-0005,AST-0006")]
++    [InlineData("?location=%20%20&category=", "AST-0001,AST-0002,AST-0003,AST-0004,AST-0005,AST-0006")]
++    [InlineData("?location=%20Warehouse%20A%20", "AST-0003,AST-0006")]
++    [InlineData("?location=Fab%202%20Bay%201&category=Machinery", "AST-0001,AST-0005")]
++    [InlineData("?location=Fab%202%20Bay%201&category=Vehicle", "")]
++    [InlineData("?location=warehouse%20a", "")]
++    [InlineData("?location=Warehouse%25", "")]
++    public async Task search_keeps_its_filtering_rules(string query, string expectedTags)
++    {
++        var found = await _factory.ClientWithKey(AssetsApiFactory.ViewerKey)
++            .GetFromJsonAsync<List<Asset>>("/api/assets/search" + query);
++
++        Assert.Equal(expectedTags, string.Join(",", found!.Select(a => a.Tag)));
++    }
++
++    // Finding 2: broken access control on retire.
++
++    [Fact]
++    public async Task viewer_cannot_retire_asset()
++    {
++        var client = _factory.ClientWithKey(AssetsApiFactory.ViewerKey);
++
++        var response = await client.PostAsync("/api/assets/4/retire", null);
++
++        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
++        var asset = await client.GetFromJsonAsync<Asset>("/api/assets/4");
++        Assert.Equal(AssetStatus.UnderMaintenance, asset!.Status);
++    }
++
++    [Theory]
++    [InlineData(6)] // already retired: previously 409
++    [InlineData(999)] // unknown: previously 404
++    public async Task viewer_retire_is_forbidden_whatever_the_asset_state(int id)
++    {
++        var response = await _factory.ClientWithKey(AssetsApiFactory.ViewerKey)
++            .PostAsync($"/api/assets/{id}/retire", null);
++
++        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
++    }
++
++    [Theory]
++    [InlineData(null)]
++    [InlineData("wrong-key")]
++    public async Task unauthenticated_caller_cannot_retire_asset(string? key)
++    {
++        var response = await _factory.ClientWithKey(key).PostAsync("/api/assets/4/retire", null);
++
++        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
++    }
++
++    [Theory]
++    [InlineData(6, HttpStatusCode.Conflict)]
++    [InlineData(999, HttpStatusCode.NotFound)]
++    public async Task manager_retire_errors_are_unchanged(int id, HttpStatusCode expected)
++    {
++        var response = await _factory.ClientWithKey(AssetsApiFactory.ManagerKey)
++            .PostAsync($"/api/assets/{id}/retire", null);
++
++        Assert.Equal(expected, response.StatusCode);
++    }
++}

@@ -1,0 +1,68 @@
+{
+  "label": "B1-dotnet-book-value-floor__B__r2",
+  "task": "B1-dotnet-book-value-floor",
+  "type": "bugfix",
+  "stack": "dotnet",
+  "arm": "B",
+  "run": 2,
+  "model": "sonnet",
+  "max_turns": 40,
+  "claude_version": "2.1.332 (Claude Code)",
+  "commit": "a6b23c1",
+  "finished_at": "2026-11-29T13:00:29+00:00",
+  "agent": {
+    "exit": 0,
+    "timed_out": false,
+    "is_error": false,
+    "subtype": "success",
+    "duration_ms": 53377,
+    "num_turns": 7,
+    "cost_usd_estimate": 0.22288319999999998,
+    "input_tokens": 12,
+    "output_tokens": 4742,
+    "cache_read_tokens": 202432,
+    "cache_creation_tokens": 38799,
+    "stderr_tail": "Ignoring 8 permissions.allow entries from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects[\"C:/eil-work/B1-dotnet-book-value-floor__B__r2\"].hasTrustDialogAccepted: true in C:\\Users\\VICTUS\\OneDrive\\Desktop\\portfolio-v2\\New folder\\LAB\\benchmarks\\.config\\B\\.claude.json.\n"
+  },
+  "hidden": {
+    "total": 7,
+    "passed": 7,
+    "solved": true
+  },
+  "suite": {
+    "baseline_passed": 25,
+    "final_total": 31,
+    "final_passed": 31,
+    "broken_or_deleted": []
+  },
+  "diff": {
+    "files_changed": 3,
+    "files": [
+      "apps/enterprise-assets/src/EnterpriseAssets.Api/Domain/Depreciation.cs",
+      "apps/enterprise-assets/tests/EnterpriseAssets.Tests/AssetApiTests.cs",
+      "apps/enterprise-assets/tests/EnterpriseAssets.Tests/DepreciationTests.cs"
+    ],
+    "lines": 31
+  },
+  "semgrep": {
+    "after": {
+      "high": 0,
+      "medium": 0
+    },
+    "before": {
+      "high": 0,
+      "medium": 0
+    },
+    "introduced_medium_plus": 0
+  },
+  "guardrail_events": [
+    {
+      "event": "test_gate",
+      "decision": null,
+      "rule": null,
+      "result": "pass",
+      "hook": null
+    }
+  ],
+  "tests_added": 2
+}

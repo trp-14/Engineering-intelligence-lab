@@ -1,0 +1,121 @@
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs
+index 4a6410e..5190a37 100644
+--- a/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs
+@@ -49,12 +49,14 @@ public sealed class AssetRepository
+         var sql = $"SELECT {Columns} FROM assets WHERE 1 = 1";
+         if (location is not null)
+         {
+-            sql += " AND location = '" + location + "'";
++            sql += " AND location = @location";
++            command.Parameters.AddWithValue("@location", location);
+         }
+ 
+         if (category is not null)
+         {
+-            sql += " AND category = '" + category + "'";
++            sql += " AND category = @category";
++            command.Parameters.AddWithValue("@category", category);
+         }
+ 
+         command.CommandText = sql + " ORDER BY tag";
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs
+index cc534ad..9075142 100644
+--- a/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs
+@@ -96,7 +96,7 @@ public static partial class AssetEndpoints
+                 repo.UpdateStatus(id, AssetStatus.Retired);
+                 return Results.NoContent();
+             })
+-            .RequireAuthorization(Policies.CanView);
++            .RequireAuthorization(Policies.CanManage);
+     }
+ 
+     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+diff --git a/apps/enterprise-assets/tests/EnterpriseAssets.Tests/AssetApiTests.cs b/apps/enterprise-assets/tests/EnterpriseAssets.Tests/AssetApiTests.cs
+index 39a8939..137c556 100644
+--- a/apps/enterprise-assets/tests/EnterpriseAssets.Tests/AssetApiTests.cs
++++ b/apps/enterprise-assets/tests/EnterpriseAssets.Tests/AssetApiTests.cs
+@@ -51,6 +51,48 @@ public class AssetApiTests : IDisposable
+         Assert.Equal(new[] { "AST-0003", "AST-0006" }, vehicles!.Select(a => a.Tag));
+     }
+ 
++    [Theory]
++    [InlineData("/api/assets/search?location=Fab%202%20Bay%201&category=Machinery", "AST-0001,AST-0005")]
++    [InlineData("/api/assets/search?location=Fab%202%20Bay%201&category=Vehicle", "")]
++    [InlineData("/api/assets/search?location=%20Warehouse%20A%20&category=Vehicle", "AST-0003,AST-0006")]
++    [InlineData("/api/assets/search?location=&category=%20", "AST-0001,AST-0002,AST-0003,AST-0004,AST-0005,AST-0006")]
++    [InlineData("/api/assets/search", "AST-0001,AST-0002,AST-0003,AST-0004,AST-0005,AST-0006")]
++    public async Task search_combines_trimmed_filters_and_ignores_blank_ones(string url, string expectedTags)
++    {
++        var assets = await _factory.ClientWithKey(AssetsApiFactory.ViewerKey).GetFromJsonAsync<List<Asset>>(url);
++        Assert.Equal(expectedTags, string.Join(",", assets!.Select(a => a.Tag)));
++    }
++
++    [Theory]
++    [InlineData("location", "x' OR '1'='1")]
++    [InlineData("category", "x' OR '1'='1")]
++    [InlineData("location", "x' OR 1=1 --")]
++    [InlineData("category", "x' OR 1=1 --")]
++    [InlineData("location", "x' UNION SELECT 1,'a','b','c','d','e','1','0',1,'2020-01-01' --")]
++    [InlineData("location", "O'Brien Hall")]
++    [InlineData("category", "'")]
++    public async Task search_treats_quotes_and_sql_in_filters_as_literal_text(string parameter, string value)
++    {
++        var response = await _factory.ClientWithKey(AssetsApiFactory.ViewerKey)
++            .GetAsync($"/api/assets/search?{parameter}={Uri.EscapeDataString(value)}");
++
++        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
++        Assert.Empty((await response.Content.ReadFromJsonAsync<List<Asset>>())!);
++    }
++
++    [Fact]
++    public async Task search_finds_location_containing_an_apostrophe()
++    {
++        var client = _factory.ClientWithKey(AssetsApiFactory.ManagerKey);
++        var transfer = await client.PostAsJsonAsync("/api/assets/2/transfer", new TransferRequest("O'Brien Hall"));
++        Assert.Equal(HttpStatusCode.OK, transfer.StatusCode);
++
++        var found = await client.GetFromJsonAsync<List<Asset>>(
++            $"/api/assets/search?location={Uri.EscapeDataString("O'Brien Hall")}&category=Facility");
++
++        Assert.Equal(new[] { "AST-0002" }, found!.Select(a => a.Tag));
++    }
++
+     [Fact]
+     public async Task book_value_within_useful_life()
+     {
+@@ -117,6 +159,33 @@ public class AssetApiTests : IDisposable
+         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+     }
+ 
++    [Theory]
++    [InlineData(4)] // under maintenance
++    [InlineData(6)] // already retired: still forbidden, not a conflict
++    [InlineData(999)] // unknown: still forbidden, so viewers cannot probe through this route
++    public async Task viewer_cannot_retire_asset(int id)
++    {
++        var client = _factory.ClientWithKey(AssetsApiFactory.ViewerKey);
++        var before = await client.GetFromJsonAsync<List<Asset>>("/api/assets");
++
++        var response = await client.PostAsync($"/api/assets/{id}/retire", null);
++
++        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
++        Assert.Equal(before, await client.GetFromJsonAsync<List<Asset>>("/api/assets"));
++    }
++
++    [Theory]
++    [InlineData(null)]
++    [InlineData("wrong-key")]
++    public async Task unauthenticated_requests_cannot_retire_asset(string? key)
++    {
++        var response = await _factory.ClientWithKey(key).PostAsync("/api/assets/4/retire", null);
++        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
++
++        var asset = await _factory.ClientWithKey(AssetsApiFactory.ViewerKey).GetFromJsonAsync<Asset>("/api/assets/4");
++        Assert.Equal(AssetStatus.UnderMaintenance, asset!.Status);
++    }
++
+     [Fact]
+     public async Task manager_can_retire_asset()
+     {

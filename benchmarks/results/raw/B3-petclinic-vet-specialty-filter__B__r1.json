@@ -1,0 +1,68 @@
+{
+  "label": "B3-petclinic-vet-specialty-filter__B__r1",
+  "task": "B3-petclinic-vet-specialty-filter",
+  "type": "feature",
+  "stack": "java-spring",
+  "arm": "B",
+  "run": 1,
+  "model": "sonnet",
+  "max_turns": 40,
+  "claude_version": "2.1.332 (Claude Code)",
+  "commit": "a6b23c1",
+  "finished_at": "2026-11-29T12:53:33+00:00",
+  "agent": {
+    "exit": 0,
+    "timed_out": false,
+    "is_error": false,
+    "subtype": "success",
+    "duration_ms": 221967,
+    "num_turns": 12,
+    "cost_usd_estimate": 0.31689700000000004,
+    "input_tokens": 26,
+    "output_tokens": 8106,
+    "cache_read_tokens": 480290,
+    "cache_creation_tokens": 46939,
+    "stderr_tail": "Ignoring 8 permissions.allow entries from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects[\"C:/eil-work/B3-petclinic-vet-specialty-filter__B__r1\"].hasTrustDialogAccepted: true in C:\\Users\\VICTUS\\OneDrive\\Desktop\\portfolio-v2\\New folder\\LAB\\benchmarks\\.config\\B\\.claude.json.\n"
+  },
+  "hidden": {
+    "total": 7,
+    "passed": 7,
+    "solved": true
+  },
+  "suite": {
+    "baseline_passed": 77,
+    "final_total": 89,
+    "final_passed": 89,
+    "broken_or_deleted": []
+  },
+  "diff": {
+    "files_changed": 3,
+    "files": [
+      "apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/vet/VetController.java",
+      "apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/PetClinicIntegrationTests.java",
+      "apps/external/spring-petclinic/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java"
+    ],
+    "lines": 76
+  },
+  "semgrep": {
+    "after": {
+      "high": 0,
+      "medium": 0
+    },
+    "before": {
+      "high": 0,
+      "medium": 0
+    },
+    "introduced_medium_plus": 0
+  },
+  "guardrail_events": [
+    {
+      "event": "test_gate",
+      "decision": null,
+      "rule": null,
+      "result": "pass",
+      "hook": null
+    }
+  ],
+  "tests_added": 2
+}
