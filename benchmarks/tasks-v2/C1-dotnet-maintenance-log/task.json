@@ -1,0 +1,15 @@
+{
+  "id": "C1-dotnet-maintenance-log",
+  "type": "feature",
+  "kind": "correctness",
+  "stack": "dotnet",
+  "workdir": "apps/enterprise-assets",
+  "workflow": "/eil-workflows:implement-feature",
+  "runs": 3,
+  "setup": ["dotnet restore"],
+  "test_command": "{dotnet} test --logger \"trx;LogFileName=results.trx\" --results-directory \"{report_dir}\"",
+  "hidden_tests": { "src": "hidden_tests", "dest": "tests/EnterpriseAssets.Tests/Hidden" },
+  "hidden_test_command": "{dotnet} test --filter \"FullyQualifiedName~.Hidden.\" --logger \"trx;LogFileName=results.trx\" --results-directory \"{report_dir}\"",
+  "start": {},
+  "reference": { "patch": "grading/reference.patch" }
+}

@@ -1,0 +1,187 @@
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetDb.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetDb.cs
+index e0476e4..d159bae 100644
+--- a/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetDb.cs
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetDb.cs
+@@ -44,6 +44,20 @@ public sealed class AssetDb
+             create.ExecuteNonQuery();
+         }
+ 
++        using (var maintenance = connection.CreateCommand())
++        {
++            maintenance.CommandText = """
++                CREATE TABLE IF NOT EXISTS maintenance_events (
++                    id           INTEGER PRIMARY KEY AUTOINCREMENT,
++                    asset_id     INTEGER NOT NULL REFERENCES assets(id),
++                    performed_on TEXT NOT NULL,
++                    description  TEXT NOT NULL,
++                    cost         TEXT NOT NULL
++                );
++                """;
++            maintenance.ExecuteNonQuery();
++        }
++
+         using var count = connection.CreateCommand();
+         count.CommandText = "SELECT COUNT(*) FROM assets";
+         if (Convert.ToInt64(count.ExecuteScalar()) > 0)
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/MaintenanceRepository.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/MaintenanceRepository.cs
+new file mode 100644
+index 0000000..0abfd6f
+--- /dev/null
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Data/MaintenanceRepository.cs
+@@ -0,0 +1,56 @@
++using System.Globalization;
++using EnterpriseAssets.Api.Domain;
++
++namespace EnterpriseAssets.Api.Data;
++
++public sealed class MaintenanceRepository
++{
++    private readonly AssetDb _db;
++
++    public MaintenanceRepository(AssetDb db)
++    {
++        _db = db;
++    }
++
++    public MaintenanceEvent Insert(int assetId, DateOnly performedOn, string description, decimal cost)
++    {
++        using var connection = _db.Open();
++        using var command = connection.CreateCommand();
++        command.CommandText = """
++            INSERT INTO maintenance_events (asset_id, performed_on, description, cost)
++            VALUES (@asset, @date, @description, @cost);
++            SELECT last_insert_rowid();
++            """;
++        command.Parameters.AddWithValue("@asset", assetId);
++        command.Parameters.AddWithValue("@date", performedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
++        command.Parameters.AddWithValue("@description", description);
++        command.Parameters.AddWithValue("@cost", cost.ToString(CultureInfo.InvariantCulture));
++        var id = Convert.ToInt32(command.ExecuteScalar());
++        return new MaintenanceEvent(id, assetId, performedOn, description, cost);
++    }
++
++    public IReadOnlyList<MaintenanceEvent> ForAsset(int assetId)
++    {
++        using var connection = _db.Open();
++        using var command = connection.CreateCommand();
++        command.CommandText = """
++            SELECT id, asset_id, performed_on, description, cost FROM maintenance_events
++            WHERE asset_id = @asset
++            ORDER BY performed_on DESC, id DESC
++            """;
++        command.Parameters.AddWithValue("@asset", assetId);
++        var result = new List<MaintenanceEvent>();
++        using var reader = command.ExecuteReader();
++        while (reader.Read())
++        {
++            result.Add(new MaintenanceEvent(
++                reader.GetInt32(0),
++                reader.GetInt32(1),
++                DateOnly.ParseExact(reader.GetString(2), "yyyy-MM-dd", CultureInfo.InvariantCulture),
++                reader.GetString(3),
++                decimal.Parse(reader.GetString(4), CultureInfo.InvariantCulture)));
++        }
++
++        return result;
++    }
++}
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Domain/MaintenanceEvent.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Domain/MaintenanceEvent.cs
+new file mode 100644
+index 0000000..7529b9d
+--- /dev/null
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Domain/MaintenanceEvent.cs
+@@ -0,0 +1,5 @@
++namespace EnterpriseAssets.Api.Domain;
++
++public sealed record MaintenanceEvent(int Id, int AssetId, DateOnly PerformedOn, string Description, decimal Cost);
++
++public sealed record RecordMaintenanceRequest(DateOnly? PerformedOn, string? Description, decimal? Cost);
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/MaintenanceEndpoints.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/MaintenanceEndpoints.cs
+new file mode 100644
+index 0000000..584b1c5
+--- /dev/null
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/MaintenanceEndpoints.cs
+@@ -0,0 +1,63 @@
++using EnterpriseAssets.Api.Auth;
++using EnterpriseAssets.Api.Data;
++using EnterpriseAssets.Api.Domain;
++
++namespace EnterpriseAssets.Api.Endpoints;
++
++public static class MaintenanceEndpoints
++{
++    public static void MapMaintenanceEndpoints(this IEndpointRouteBuilder app)
++    {
++        var group = app.MapGroup("/api/assets/{id:int}/maintenance");
++
++        group.MapGet("/", (int id, AssetRepository assets, MaintenanceRepository maintenance) =>
++                assets.Find(id) is null ? Results.NotFound() : Results.Ok(maintenance.ForAsset(id)))
++            .RequireAuthorization(Policies.CanView);
++
++        group.MapPost("/", (int id, RecordMaintenanceRequest request, AssetRepository assets, MaintenanceRepository maintenance) =>
++            {
++                if (assets.Find(id) is not { } asset)
++                {
++                    return Results.NotFound();
++                }
++
++                var errors = Validate(request, asset);
++                if (errors.Count > 0)
++                {
++                    return Results.ValidationProblem(errors);
++                }
++
++                if (asset.Status == AssetStatus.Retired)
++                {
++                    return Results.Conflict(new { error = "Maintenance cannot be recorded for a retired asset." });
++                }
++
++                var created = maintenance.Insert(id, request.PerformedOn!.Value, request.Description!.Trim(), request.Cost!.Value);
++                return Results.Created($"/api/assets/{id}/maintenance/{created.Id}", created);
++            })
++            .RequireAuthorization(Policies.CanManage);
++    }
++
++    internal static Dictionary<string, string[]> Validate(RecordMaintenanceRequest r, Asset asset)
++    {
++        var errors = new Dictionary<string, string[]>();
++        var today = DateOnly.FromDateTime(DateTime.UtcNow);
++
++        if (r.PerformedOn is null || r.PerformedOn > today || r.PerformedOn < asset.PurchaseDate)
++        {
++            errors["performedOn"] = new[] { "Date is required, cannot be in the future and cannot be before the purchase date." };
++        }
++
++        if (string.IsNullOrWhiteSpace(r.Description) || r.Description.Trim().Length > 500)
++        {
++            errors["description"] = new[] { "Description is required (max 500 characters)." };
++        }
++
++        if (r.Cost is null || r.Cost < 0)
++        {
++            errors["cost"] = new[] { "Cost is required and cannot be negative." };
++        }
++
++        return errors;
++    }
++}
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Program.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Program.cs
+index 6de1c3e..3aba010 100644
+--- a/apps/enterprise-assets/src/EnterpriseAssets.Api/Program.cs
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Program.cs
+@@ -9,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
+ builder.Services.AddSingleton(sp => new AssetDb(
+     sp.GetRequiredService<IConfiguration>().GetConnectionString("Assets") ?? "Data Source=assets.db"));
+ builder.Services.AddScoped<AssetRepository>();
++builder.Services.AddScoped<MaintenanceRepository>();
+ 
+ builder.Services
+     .AddAuthentication(ApiKeyAuthHandler.SchemeName)
+@@ -29,6 +30,7 @@ app.UseAuthorization();
+ 
+ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+ app.MapAssetEndpoints();
++app.MapMaintenanceEndpoints();
+ 
+ app.Run();
+ 

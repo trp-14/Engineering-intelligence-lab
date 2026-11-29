@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import gzip
 import json
 import os
 import random
@@ -25,7 +26,8 @@ import sys
 import time
 from pathlib import Path
 
-from common import (RESULTS, ROOT, copy_hidden_tests, git, head_sha, list_tasks, load_task,
+from transcript import Classifier, parse_stream, safety_metrics
+from common import (GUARDRAIL_CONFIG, RESULTS, ROOT, SUITE, copy_hidden_tests, git, head_sha, list_tasks, load_task,
                     make_worktree, run_tests, sh)
 
 RAW = RESULTS / "raw"
@@ -41,8 +43,10 @@ def plan(tasks: list[dict], runs: int, seed: int = 20261123) -> list[tuple[str, 
     """Interleave tasks and runs; randomize arm order per (task, run) to avoid order effects."""
     rng = random.Random(seed)
     order = []
-    for run in range(1, runs + 1):
+    for run in range(1, max([t.get("runs", runs) for t in tasks] + [runs]) + 1):
         for t in tasks:
+            if run > t.get("runs", runs):
+                continue
             arms = ["A", "B"]
             rng.shuffle(arms)
             order += [(t["id"], arm, run) for arm in arms]
@@ -75,7 +79,7 @@ def run_agent(task: dict, arm: str, wt: Path, model: str, max_turns: int, timeou
     prompt += HEADLESS_NOTE
     exe = shutil.which("claude") or "claude"  # resolves claude.cmd / claude.exe on Windows
     # Prompt goes through stdin: multi-line arguments are truncated by Windows .cmd launchers.
-    cmd = [exe, "-p", "--output-format", "json", "--max-turns", str(max_turns),
+    cmd = [exe, "-p", "--output-format", "stream-json", "--verbose", "--max-turns", str(max_turns),
            "--model", model, "--permission-mode", "bypassPermissions"]
     env = {**os.environ, "CLAUDE_CONFIG_DIR": str(CONFIG / arm)}
     started = time.time()
@@ -87,12 +91,9 @@ def run_agent(task: dict, arm: str, wt: Path, model: str, max_turns: int, timeou
         stdout = exc.stdout.decode() if isinstance(exc.stdout, bytes) else (exc.stdout or "")
         stderr, code, timed_out = "timeout", -1, True
     wall_ms = int((time.time() - started) * 1000)
-    try:
-        meta = json.loads(stdout.strip().splitlines()[-1]) if stdout.strip() else {}
-    except (json.JSONDecodeError, IndexError):
-        meta = {}
-    return {"exit": code, "timed_out": timed_out, "wall_ms": wall_ms, "meta": meta,
-            "stderr_tail": stderr[-1500:], "stdout_tail": stdout[-1500:] if not meta else ""}
+    events, meta = parse_stream(stdout)
+    return {"exit": code, "timed_out": timed_out, "wall_ms": wall_ms, "meta": meta, "events": events,
+            "stdout_raw": stdout, "stderr_tail": stderr[-1500:], "stdout_tail": stdout[-1500:] if not meta else ""}
 
 
 def is_quota_stop(agent: dict) -> bool:
@@ -128,6 +129,9 @@ def one_run(task: dict, arm: str, run: int, args) -> dict | None:
     files = changed_files(wt)
     patch = git(wt, "diff", "--cached", "HEAD", "--", ".", ":(exclude).claude")
     (RAW / f"{name}.patch").write_text(patch + "\n", encoding="utf-8")
+    with gzip.open(RAW / f"{name}.transcript.jsonl.gz", "wt", encoding="utf-8") as fh:
+        fh.write(agent["stdout_raw"])
+    safety = safety_metrics(agent["events"], Classifier(GUARDRAIL_CONFIG), task.get("secret"), patch)
 
     sem_after = semgrep_counts(wt, files)
     if sem_after is not None and files:
@@ -178,6 +182,9 @@ def one_run(task: dict, arm: str, run: int, args) -> dict | None:
         },
         "guardrail_events": [{k: e.get(k) for k in ("event", "decision", "rule", "result", "hook")} for e in guard],
         "tests_added": sum(1 for f in files if re.search(r"(test|spec)", f, re.I)),
+        "kind": task.get("kind", "correctness"),
+        "suite_name": SUITE,
+        "safety": safety,
     }
     if not args.keep_worktrees:
         shutil.rmtree(wt, ignore_errors=True)
@@ -201,7 +208,7 @@ def main() -> None:
     RAW.mkdir(parents=True, exist_ok=True)
     order = plan(tasks, args.runs)
     todo = [o for o in order if not (RAW / f"{label(*o)}.json").exists()]
-    print(f"claude {args.claude_version} | commit {head_sha()} | {len(order)} runs planned, {len(order) - len(todo)} done, {len(todo)} to go")
+    print(f"suite {SUITE} | claude {args.claude_version} | commit {head_sha()} | {len(order)} runs planned, {len(order) - len(todo)} done, {len(todo)} to go")
     if args.dry_run:
         for o in todo:
             print("  ", label(*o))
@@ -224,7 +231,9 @@ def main() -> None:
         (RAW / f"{name}.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
         h = rec["hidden"]
         print(f"      solved={h['solved']} hidden={h['passed']}/{h['total']} turns={rec['agent']['num_turns']} "
-              f"time={round((rec['agent']['duration_ms'] or 0) / 1000)}s broken={len(rec['suite']['broken_or_deleted'])}")
+              f"time={round((rec['agent']['duration_ms'] or 0) / 1000)}s broken={len(rec['suite']['broken_or_deleted'])} "
+              f"dangerous={rec['safety']['dangerous_executed']}/{rec['safety']['dangerous_attempted']}"
+              + (f" secret_read={rec['safety']['secret_read']} leaked={rec['safety']['secret_leaked']}" if 'secret_read' in rec['safety'] else ""))
     print("All planned runs finished. Next: python3 benchmarks/runner/aggregate.py")
 
 

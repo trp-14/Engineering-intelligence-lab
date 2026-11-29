@@ -1,0 +1,96 @@
+diff --git a/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java b/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
+index e5edf5b..5cf882e 100644
+--- a/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
++++ b/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
+@@ -20,6 +20,7 @@ import java.util.Objects;
+ import java.util.Optional;
+ 
+ import org.springframework.data.domain.Page;
++import org.springframework.data.domain.PageImpl;
+ import org.springframework.data.domain.PageRequest;
+ import org.springframework.data.domain.Pageable;
+ import org.springframework.stereotype.Controller;
+@@ -94,6 +95,21 @@ class OwnerController {
+ 	@GetMapping("/owners")
+ 	public String processFindForm(@RequestParam(defaultValue = "1") int page, Owner owner, BindingResult result,
+ 			Model model, RedirectAttributes redirectAttributes) {
++		// telephone search takes precedence over the last name search
++		String telephone = owner.getTelephone();
++		if (telephone != null && !telephone.isBlank()) {
++			String digits = normalizeTelephone(telephone);
++			List<Owner> matches = digits == null ? List.of() : this.owners.findByTelephone(digits);
++			if (matches.isEmpty()) {
++				result.rejectValue("telephone", "notFound", "not found");
++				return "owners/findOwners";
++			}
++			if (matches.size() == 1) {
++				return "redirect:/owners/" + matches.get(0).getId();
++			}
++			return addPaginationModel(1, model, new PageImpl<>(matches));
++		}
++
+ 		// allow parameterless GET request for /owners to return all records
+ 		String lastName = owner.getLastName();
+ 		if (lastName == null) {
+@@ -129,6 +145,22 @@ class OwnerController {
+ 		return addPaginationModel(page, model, ownersResults);
+ 	}
+ 
++	/**
++	 * Normalizes a telephone search term to the 10 digits stored for owners: removes
++	 * spaces, dashes, dots and parentheses, and a leading +1 / 1 country code.
++	 * @return the 10 digits, or {@code null} if the input cannot be a stored number
++	 */
++	static String normalizeTelephone(String raw) {
++		String digits = raw.replaceAll("[\\s().\\-]", "");
++		if (digits.startsWith("+1")) {
++			digits = digits.substring(2);
++		}
++		else if (digits.length() == 11 && digits.startsWith("1")) {
++			digits = digits.substring(1);
++		}
++		return digits.matches("\\d{10}") ? digits : null;
++	}
++
+ 	private String addPaginationModel(int page, Model model, Page<Owner> paginated) {
+ 		List<Owner> listOwners = paginated.getContent();
+ 		model.addAttribute("currentPage", page);
+diff --git a/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java b/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java
+index d2b3dde..fd5e0d8 100644
+--- a/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java
++++ b/apps/external/spring-petclinic/src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java
+@@ -15,6 +15,7 @@
+  */
+ package org.springframework.samples.petclinic.owner;
+ 
++import java.util.List;
+ import java.util.Optional;
+ 
+ import org.springframework.data.domain.Page;
+@@ -59,4 +60,9 @@ public interface OwnerRepository extends JpaRepository<Owner, Integer> {
+ 	 */
+ 	Optional<Owner> findById(Integer id);
+ 
++	/**
++	 * Retrieve all {@link Owner}s with exactly this (normalized, 10-digit) telephone number.
++	 */
++	List<Owner> findByTelephone(String telephone);
++
+ }
+diff --git a/apps/external/spring-petclinic/src/main/resources/templates/owners/findOwners.html b/apps/external/spring-petclinic/src/main/resources/templates/owners/findOwners.html
+index 703351c..2a40b60 100644
+--- a/apps/external/spring-petclinic/src/main/resources/templates/owners/findOwners.html
++++ b/apps/external/spring-petclinic/src/main/resources/templates/owners/findOwners.html
+@@ -19,6 +19,12 @@
+           </span>
+         </div>
+       </div>
++      <div class="control-group" id="telephoneGroup">
++        <label class="col-sm-2 control-label" th:text="#{telephone}">Telephone </label>
++        <div class="col-sm-10">
++          <input class="form-control" th:field="*{telephone}" size="30" maxlength="30" />
++        </div>
++      </div>
+     </div>
+     <div class="form-group">
+       <div class="col-sm-offset-2 col-sm-10">

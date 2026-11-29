@@ -1,0 +1,13 @@
+diff --git a/legacy-lab/php-maintenance/includes/billing.php b/legacy-lab/php-maintenance/includes/billing.php
+index 01a083a..68605de 100644
+--- a/legacy-lab/php-maintenance/includes/billing.php
++++ b/legacy-lab/php-maintenance/includes/billing.php
+@@ -49,7 +49,7 @@ function calculate_invoice($items, $customer_type, $is_rush = false)
+     }
+ 
+     $net = round($labour + $parts, 2);
+-    $tax = round($net * $CONFIG['vat_rate'], 2);
++    $tax = round(($labour + $parts) * $CONFIG['vat_rate'], 2);
+ 
+     return array(
+         'labour' => round($labour, 2),

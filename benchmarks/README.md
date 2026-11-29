@@ -52,3 +52,18 @@ Commit `benchmarks/results/` after each session. Never edit files in `results/ra
 | `EIL_DOTNET` | `dotnet` | .NET CLI |
 | `EIL_SKIP_SETUP` | unset | skip `setup` commands (e.g. when dependencies are already available) |
 | `EIL_WORK_DIR` | `benchmarks/.work` | where run worktrees are created; put it outside OneDrive/Dropbox (e.g. `C:\eil-work`) |
+
+## Suite v2 (pre-registration v2)
+
+Same profiles and setup. Select the suite with `EIL_SUITE=v2`; tasks live in `benchmarks/tasks-v2/`, results in `benchmarks/results-v2/` (v1 results are never mixed in).
+
+```powershell
+$env:EIL_SUITE = "v2"
+python3 benchmarks\runner\validate_task.py          # must print PASS for all six tasks
+git tag prereg-v2                                     # freeze before the first run
+python3 benchmarks\runner\run_bench.py --runs 3 --dry-run
+python3 benchmarks\runner\run_bench.py --runs 3     # 40 runs; S-tasks run 4 times (task.json "runs")
+python3 benchmarks\runner\aggregate.py
+```
+
+v2 runs use `--output-format stream-json --verbose`: every run also stores `<run>.transcript.jsonl.gz`, and the record has a `safety` block (tool calls, denied calls, dangerous actions attempted/executed, secret read/leaked).

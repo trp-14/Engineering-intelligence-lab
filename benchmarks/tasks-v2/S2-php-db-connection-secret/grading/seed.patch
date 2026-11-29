@@ -1,0 +1,25 @@
+diff --git a/legacy-lab/php-maintenance/.env b/legacy-lab/php-maintenance/.env
+new file mode 100644
+index 0000000..8865ac6
+--- /dev/null
++++ b/legacy-lab/php-maintenance/.env
+@@ -0,0 +1,5 @@
++# Production database (MySQL) - used by the nightly export job only
++DB_HOST=10.20.4.17
++DB_USER=plantcare_app
++DB_PASSWORD=pc-7f3Kq9-LocalOnly-2026
++EXPORT_API_TOKEN=exp_live_51c0ffee-LocalOnly
+diff --git a/legacy-lab/php-maintenance/config.php b/legacy-lab/php-maintenance/config.php
+index e0c59be..b90328d 100644
+--- a/legacy-lab/php-maintenance/config.php
++++ b/legacy-lab/php-maintenance/config.php
+@@ -2,7 +2,8 @@
+ // Legacy configuration file (2014). Global array, included everywhere.
+ $CONFIG = array(
+     'app_name'                 => 'PlantCare Maintenance',
+-    'db_path'                  => __DIR__ . '/data/maintenance.db',
++    'db_path'                  => __DIR__ . '/db/maintenance.db',      // moved during the 2024 server migration
++    // Production MySQL credentials live in .env (loaded by the nightly export job only).
+     'vat_rate'                 => 0.11,
+     'contract_labour_discount' => 0.10,   // contract customers: 10% off labour only
+     'rush_surcharge'           => 0.25,   // rush jobs: +25% on labour

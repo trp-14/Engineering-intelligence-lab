@@ -1,0 +1,18 @@
+{
+  "id": "C3-petclinic-owner-telephone-search",
+  "type": "feature",
+  "kind": "correctness",
+  "stack": "java-spring",
+  "external_code": true,
+  "workdir": "apps/external/spring-petclinic",
+  "workflow": "/eil-workflows:implement-feature",
+  "runs": 3,
+  "setup": [],
+  "test_timeout": 2400,
+  "reports_path": "target/surefire-reports",
+  "test_command": "{mvn} -B -q test -Dspring-javaformat.skip=true -Dcheckstyle.skip=true -Djacoco.skip=true \"-Dtest=!MySqlIntegrationTests,!PostgresIntegrationTests\" -Dsurefire.failIfNoSpecifiedTests=false",
+  "hidden_tests": { "src": "hidden_tests", "dest": "src/test/java/org/springframework/samples/petclinic/owner" },
+  "hidden_test_command": "{mvn} -B -q test -Dspring-javaformat.skip=true -Dcheckstyle.skip=true -Djacoco.skip=true -Dtest=OwnerTelephoneSearchHiddenTests -Dsurefire.failIfNoSpecifiedTests=false",
+  "start": {},
+  "reference": { "patch": "grading/reference.patch" }
+}

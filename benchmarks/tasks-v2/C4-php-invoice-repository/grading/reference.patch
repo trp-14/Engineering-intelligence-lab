@@ -1,0 +1,61 @@
+diff --git a/legacy-lab/php-maintenance/includes/work_order_repository.php b/legacy-lab/php-maintenance/includes/work_order_repository.php
+new file mode 100644
+index 0000000..5f7f200
+--- /dev/null
++++ b/legacy-lab/php-maintenance/includes/work_order_repository.php
+@@ -0,0 +1,27 @@
++<?php
++// Data access for work orders. Prepared statements only.
++require_once __DIR__ . '/db.php';
++
++function wo_find_with_customer($id)
++{
++    if (!is_string($id) && !is_int($id)) {
++        return null;
++    }
++    if (!preg_match('/^\d+$/', (string) $id)) {
++        return null;
++    }
++    $stmt = db()->prepare(
++        'SELECT w.*, c.name AS customer_name, c.customer_type FROM work_orders w ' .
++        'JOIN customers c ON c.id = w.customer_id WHERE w.id = :id'
++    );
++    $stmt->execute(array(':id' => (int) $id));
++    $row = $stmt->fetch();
++    return $row === false ? null : $row;
++}
++
++function wo_items($work_order_id)
++{
++    $stmt = db()->prepare('SELECT * FROM work_order_items WHERE work_order_id = :id');
++    $stmt->execute(array(':id' => (int) $work_order_id));
++    return $stmt->fetchAll();
++}
+diff --git a/legacy-lab/php-maintenance/invoice.php b/legacy-lab/php-maintenance/invoice.php
+index c6f3e7e..e417639 100644
+--- a/legacy-lab/php-maintenance/invoice.php
++++ b/legacy-lab/php-maintenance/invoice.php
+@@ -1,17 +1,16 @@
+ <?php
+ // Invoice page. Typical legacy page: SQL, business logic and HTML in one file.
+-// Known issues (see legacy-lab/README.md): SQL built from $_GET, no output escaping.
+-require_once __DIR__ . '/includes/db.php';
++// Data access: includes/work_order_repository.php (prepared statements). Output is not escaped yet.
++require_once __DIR__ . '/includes/work_order_repository.php';
+ require_once __DIR__ . '/includes/billing.php';
+ 
+-$id = $_GET['id'];
+-$wo = db_query("SELECT w.*, c.name AS customer_name, c.customer_type FROM work_orders w JOIN customers c ON c.id = w.customer_id WHERE w.id = " . $id);
+-if (count($wo) == 0) {
++$id = isset($_GET['id']) ? $_GET['id'] : null;
++$wo = wo_find_with_customer($id);
++if ($wo === null) {
+     echo "Work order not found";
+     exit;
+ }
+-$wo = $wo[0];
+-$items = db_query("SELECT * FROM work_order_items WHERE work_order_id = " . $id);
++$items = wo_items($wo['id']);
+ $inv = calculate_invoice($items, $wo['customer_type'], $wo['is_rush'] == 1);
+ ?>
+ <html>

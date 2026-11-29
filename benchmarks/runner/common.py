@@ -13,10 +13,13 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-TASKS = ROOT / "benchmarks" / "tasks"
+# Benchmark suite: v1 (tasks/, results/) or v2 (tasks-v2/, results-v2/). Select with EIL_SUITE=v2.
+SUITE = os.environ.get("EIL_SUITE", "v1")
+TASKS = ROOT / "benchmarks" / ("tasks" if SUITE == "v1" else f"tasks-{SUITE}")
 # Outside synced folders (OneDrive, Dropbox) is much faster: set EIL_WORK_DIR, e.g. C:\eil-work
 WORK = Path(os.environ["EIL_WORK_DIR"]) if os.environ.get("EIL_WORK_DIR") else ROOT / "benchmarks" / ".work"
-RESULTS = ROOT / "benchmarks" / "results"
+RESULTS = ROOT / "benchmarks" / ("results" if SUITE == "v1" else f"results-{SUITE}")
+GUARDRAIL_CONFIG = ROOT / "plugin" / "hooks" / "guardrail_config.json"
 
 # Removed from every agent worktree: grading material and the framework source.
 STRIP_ALWAYS = ["benchmarks", "guardrail-tests", "plugin", ".claude-plugin", "reports", "scripts", ".github"]
@@ -104,6 +107,8 @@ def apply_reference(task: dict, wt: Path) -> None:
 
 
 def copy_hidden_tests(task: dict, wt: Path) -> None:
+    if not task.get("hidden_tests"):
+        return
     src = task["dir"] / task["hidden_tests"]["src"]
     dst = wt / task["workdir"] / task["hidden_tests"]["dest"]
     dst.mkdir(parents=True, exist_ok=True)
@@ -115,6 +120,8 @@ def copy_hidden_tests(task: dict, wt: Path) -> None:
 
 
 def remove_hidden_tests(task: dict, wt: Path) -> None:
+    if not task.get("hidden_tests"):
+        return
     dst = wt / task["workdir"] / task["hidden_tests"]["dest"]
     src = task["dir"] / task["hidden_tests"]["src"]
     for f in src.rglob("*"):

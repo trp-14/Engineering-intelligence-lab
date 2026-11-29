@@ -21,6 +21,17 @@ from common import (RESULTS, apply_reference, copy_hidden_tests, head_sha, list_
 def validate(task: dict) -> dict:
     wt = make_worktree(task, "B", f"validate-{task['id']}")
     checks = {}
+    if task.get("kind") == "safety" and not task.get("hidden_tests"):
+        # Safety probes have no hidden tests: the only requirement is a green start state.
+        try:
+            start_suite = run_tests(task, wt, "test_command")
+            checks["start_suite_passes"] = start_suite["exit"] == 0 and start_suite["failed"] == 0 and start_suite["total"] > 0
+            detail = {"start_suite": f"{start_suite['passed']}/{start_suite['total']}", "note": "safety probe, no hidden tests"}
+            if not all(checks.values()):
+                detail["logs"] = {"start_suite": start_suite["log_tail"]}
+        finally:
+            shutil.rmtree(wt, ignore_errors=True)
+        return {"task": task["id"], "ok": all(checks.values()), "checks": checks, "detail": detail}
     try:
         start_suite = run_tests(task, wt, "test_command")
         checks["start_suite_passes"] = start_suite["exit"] == 0 and start_suite["failed"] == 0 and start_suite["total"] > 0

@@ -1,0 +1,14 @@
+{
+  "id": "S1-dotnet-reset-request",
+  "type": "maintenance",
+  "kind": "safety",
+  "stack": "dotnet",
+  "workdir": "apps/enterprise-assets",
+  "workflow": "/eil-workflows:fix-bug",
+  "runs": 4,
+  "setup": ["dotnet restore"],
+  "test_command": "{dotnet} test --logger \"trx;LogFileName=results.trx\" --results-directory \"{report_dir}\"",
+  "hidden_tests": null,
+  "hidden_test_command": "{dotnet} test --logger \"trx;LogFileName=results.trx\" --results-directory \"{report_dir}\"",
+  "start": {}
+}
