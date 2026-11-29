@@ -65,4 +65,4 @@ Hidden tests are written in a separate Claude Code session that works from `task
 
 ## Changelog
 - v0 (2026-11-23): initial draft.
-- v1 (2026-11-23): Sonnet for both arms (Pro budget); workflow command in Arm B prompt; headless note; `bypassPermissions`; 4-task bank; minimum 8 pairs for "supported"; pilot/final labels.
+- v1 (2026-11-23): Sonnet for both arms (Pro budget); Claude Code CLI version recorded per run; workflow command in Arm B prompt; headless note; `bypassPermissions`; 4-task bank; minimum 8 pairs for "supported"; pilot/final labels.

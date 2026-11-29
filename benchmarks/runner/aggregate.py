@@ -120,6 +120,7 @@ def main() -> None:
     summary = {
         "status": "pilot" if len(full) < 18 else "final",
         "models": sorted({r["model"] for r in runs}), "commits": sorted({r["commit"] for r in runs}),
+        "claude_versions": sorted({r.get("claude_version", "unknown") for r in runs}),
         "total_runs": len(runs), "overall": overall, "per_task": per_task, "paired": paired,
         "hypotheses": hypotheses, "tasks_where_B_not_better": where_b_not_better,
     }

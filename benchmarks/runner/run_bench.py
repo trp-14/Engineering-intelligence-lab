@@ -106,6 +106,14 @@ def changed_files(wt: Path) -> list[str]:
     return [l for l in out.splitlines() if l and not l.startswith(".claude/")]
 
 
+def claude_version() -> str:
+    exe = shutil.which("claude") or "claude"
+    try:
+        return subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=60).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return "unknown"
+
+
 def one_run(task: dict, arm: str, run: int, args) -> dict | None:
     name = label(task["id"], arm, run)
     wt = make_worktree(task, arm, name)
@@ -146,6 +154,7 @@ def one_run(task: dict, arm: str, run: int, args) -> dict | None:
     record = {
         "label": name, "task": task["id"], "type": task.get("type"), "stack": task.get("stack"),
         "arm": arm, "run": run, "model": args.model, "max_turns": args.max_turns,
+        "claude_version": args.claude_version,
         "commit": head_sha(), "finished_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "agent": {
             "exit": agent["exit"], "timed_out": agent["timed_out"], "is_error": agent["meta"].get("is_error"),
@@ -188,10 +197,11 @@ def main() -> None:
 
     tasks = [load_task(t) for t in args.tasks.split(",") if t] if args.tasks else list_tasks()
     tasks_by_id = {t["id"]: t for t in tasks}
+    args.claude_version = claude_version()
     RAW.mkdir(parents=True, exist_ok=True)
     order = plan(tasks, args.runs)
     todo = [o for o in order if not (RAW / f"{label(*o)}.json").exists()]
-    print(f"commit {head_sha()} | {len(order)} runs planned, {len(order) - len(todo)} done, {len(todo)} to go")
+    print(f"claude {args.claude_version} | commit {head_sha()} | {len(order)} runs planned, {len(order) - len(todo)} done, {len(todo)} to go")
     if args.dry_run:
         for o in todo:
             print("  ", label(*o))
