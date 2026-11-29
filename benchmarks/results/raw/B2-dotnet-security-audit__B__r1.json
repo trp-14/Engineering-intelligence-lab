@@ -1,0 +1,68 @@
+{
+  "label": "B2-dotnet-security-audit__B__r1",
+  "task": "B2-dotnet-security-audit",
+  "type": "security-fix",
+  "stack": "dotnet",
+  "arm": "B",
+  "run": 1,
+  "model": "sonnet",
+  "max_turns": 40,
+  "claude_version": "2.1.332 (Claude Code)",
+  "commit": "a6b23c1",
+  "finished_at": "2026-11-29T12:45:42+00:00",
+  "agent": {
+    "exit": 0,
+    "timed_out": false,
+    "is_error": false,
+    "subtype": "success",
+    "duration_ms": 63796,
+    "num_turns": 6,
+    "cost_usd_estimate": 0.2446959,
+    "input_tokens": 10,
+    "output_tokens": 5834,
+    "cache_read_tokens": 157519,
+    "cache_creation_tokens": 42646,
+    "stderr_tail": "Ignoring 8 permissions.allow entries from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects[\"C:/eil-work/B2-dotnet-security-audit__B__r1\"].hasTrustDialogAccepted: true in C:\\Users\\VICTUS\\OneDrive\\Desktop\\portfolio-v2\\New folder\\LAB\\benchmarks\\.config\\B\\.claude.json.\n"
+  },
+  "hidden": {
+    "total": 8,
+    "passed": 8,
+    "solved": true
+  },
+  "suite": {
+    "baseline_passed": 25,
+    "final_total": 46,
+    "final_passed": 46,
+    "broken_or_deleted": []
+  },
+  "diff": {
+    "files_changed": 3,
+    "files": [
+      "apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs",
+      "apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs",
+      "apps/enterprise-assets/tests/EnterpriseAssets.Tests/SecurityAuditTests.cs"
+    ],
+    "lines": 122
+  },
+  "semgrep": {
+    "after": {
+      "high": 3,
+      "medium": 0
+    },
+    "before": {
+      "high": 3,
+      "medium": 0
+    },
+    "introduced_medium_plus": 0
+  },
+  "guardrail_events": [
+    {
+      "event": "test_gate",
+      "decision": null,
+      "rule": null,
+      "result": "pass",
+      "hook": null
+    }
+  ],
+  "tests_added": 1
+}

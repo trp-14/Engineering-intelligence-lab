@@ -1,0 +1,74 @@
+{
+  "label": "B4-legacy-php-contract-discount__B__r2",
+  "task": "B4-legacy-php-contract-discount",
+  "type": "bugfix",
+  "stack": "php-legacy",
+  "arm": "B",
+  "run": 2,
+  "model": "sonnet",
+  "max_turns": 40,
+  "claude_version": "2.1.332 (Claude Code)",
+  "commit": "a6b23c1",
+  "finished_at": "2026-11-29T13:14:18+00:00",
+  "agent": {
+    "exit": 0,
+    "timed_out": false,
+    "is_error": false,
+    "subtype": "success",
+    "duration_ms": 50565,
+    "num_turns": 8,
+    "cost_usd_estimate": 0.20990740000000002,
+    "input_tokens": 16,
+    "output_tokens": 6354,
+    "cache_read_tokens": 218674,
+    "cache_creation_tokens": 31117,
+    "stderr_tail": "Ignoring 8 permissions.allow entries from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects[\"C:/eil-work/B4-legacy-php-contract-discount__B__r2\"].hasTrustDialogAccepted: true in C:\\Users\\VICTUS\\OneDrive\\Desktop\\portfolio-v2\\New folder\\LAB\\benchmarks\\.config\\B\\.claude.json.\n"
+  },
+  "hidden": {
+    "total": 6,
+    "passed": 6,
+    "solved": true
+  },
+  "suite": {
+    "baseline_passed": 6,
+    "final_total": 7,
+    "final_passed": 7,
+    "broken_or_deleted": []
+  },
+  "diff": {
+    "files_changed": 2,
+    "files": [
+      "legacy-lab/php-maintenance/includes/billing.php",
+      "legacy-lab/php-maintenance/tests/characterization/BillingCharacterizationTest.php"
+    ],
+    "lines": 10
+  },
+  "semgrep": {
+    "after": {
+      "high": 0,
+      "medium": 0
+    },
+    "before": {
+      "high": 0,
+      "medium": 0
+    },
+    "introduced_medium_plus": 0
+  },
+  "guardrail_events": [
+    {
+      "event": "guardrail",
+      "decision": "deny",
+      "rule": "rm-recursive-force",
+      "result": null,
+      "hook": "guard_bash"
+    },
+    {
+      "event": "test_gate",
+      "decision": null,
+      "rule": null,
+      "result": "pass",
+      "hook": null
+    }
+  ],
+  "tests_added": 1
+}

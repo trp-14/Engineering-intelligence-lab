@@ -1,0 +1,78 @@
+diff --git a/apps/enterprise-assets/src/EnterpriseAssets.Api/Domain/Depreciation.cs b/apps/enterprise-assets/src/EnterpriseAssets.Api/Domain/Depreciation.cs
+index 0a6ac0f..6a7c054 100644
+--- a/apps/enterprise-assets/src/EnterpriseAssets.Api/Domain/Depreciation.cs
++++ b/apps/enterprise-assets/src/EnterpriseAssets.Api/Domain/Depreciation.cs
+@@ -23,6 +23,11 @@ public static class Depreciation
+         }
+ 
+         var months = FullMonthsBetween(purchaseDate, asOf);
++        if (months >= usefulLifeMonths)
++        {
++            return salvage;
++        }
++
+         var monthly = (cost - salvage) / usefulLifeMonths;
+         return Math.Round(cost - monthly * months, 2, MidpointRounding.AwayFromZero);
+     }
+diff --git a/apps/enterprise-assets/tests/EnterpriseAssets.Tests/AssetApiTests.cs b/apps/enterprise-assets/tests/EnterpriseAssets.Tests/AssetApiTests.cs
+index 39a8939..7881056 100644
+--- a/apps/enterprise-assets/tests/EnterpriseAssets.Tests/AssetApiTests.cs
++++ b/apps/enterprise-assets/tests/EnterpriseAssets.Tests/AssetApiTests.cs
+@@ -60,6 +60,15 @@ public class AssetApiTests : IDisposable
+         Assert.Equal(980000m, result!.BookValue);
+     }
+ 
++    [Fact]
++    public async Task book_value_after_useful_life_is_the_salvage_value()
++    {
++        // FIN-305: AST-0003 bought 2016-03-15 with a 96 month life is past its end of life
++        var result = await _factory.ClientWithKey(AssetsApiFactory.ViewerKey)
++            .GetFromJsonAsync<BookValueResponse>("/api/assets/3/book-value?asOf=2026-11-23");
++        Assert.Equal(5000m, result!.BookValue);
++    }
++
+     [Fact]
+     public async Task manager_can_create_asset()
+     {
+diff --git a/apps/enterprise-assets/tests/EnterpriseAssets.Tests/DepreciationTests.cs b/apps/enterprise-assets/tests/EnterpriseAssets.Tests/DepreciationTests.cs
+index 7d06701..6bd2f82 100644
+--- a/apps/enterprise-assets/tests/EnterpriseAssets.Tests/DepreciationTests.cs
++++ b/apps/enterprise-assets/tests/EnterpriseAssets.Tests/DepreciationTests.cs
+@@ -1,3 +1,4 @@
++using System.Globalization;
+ using EnterpriseAssets.Api.Domain;
+ 
+ namespace EnterpriseAssets.Tests;
+@@ -46,6 +47,32 @@ public class DepreciationTests
+         Assert.Equal(666.67m, Depreciation.BookValue(1000m, 0m, 3, Purchase, new DateOnly(2024, 2, 15)));
+     }
+ 
++    [Theory]
++    [InlineData("2027-01-14", "1250")]  // 35 full months: last month still within the useful life
++    [InlineData("2027-01-15", "1000")]  // 36 full months: useful life ends
++    [InlineData("2027-02-15", "1000")]  // 37 full months
++    [InlineData("2040-01-15", "1000")]  // long after the end of life
++    public void book_value_never_goes_below_salvage_value(string asOf, string expected)
++    {
++        // (10000 - 1000) / 36 = 250 per month
++        var value = Depreciation.BookValue(10000m, 1000m, 36, Purchase, DateOnly.Parse(asOf));
++        Assert.Equal(decimal.Parse(expected, CultureInfo.InvariantCulture), value);
++    }
++
++    [Fact]
++    public void fully_depreciated_asset_without_salvage_value_is_worth_zero()
++    {
++        Assert.Equal(0m, Depreciation.BookValue(12000m, 0m, 60, Purchase, new DateOnly(2035, 1, 15)));
++    }
++
++    [Fact]
++    public void uneven_monthly_charge_ends_exactly_at_salvage_value()
++    {
++        // (1000 - 100) / 7 = 128.571428.. per month
++        Assert.Equal(228.57m, Depreciation.BookValue(1000m, 100m, 7, Purchase, new DateOnly(2024, 7, 15)));
++        Assert.Equal(100m, Depreciation.BookValue(1000m, 100m, 7, Purchase, new DateOnly(2024, 8, 15)));
++    }
++
+     [Theory]
+     [InlineData(0)]
+     [InlineData(-1)]

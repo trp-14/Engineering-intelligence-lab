@@ -1,0 +1,60 @@
+{
+  "label": "B2-dotnet-security-audit__A__r1",
+  "task": "B2-dotnet-security-audit",
+  "type": "security-fix",
+  "stack": "dotnet",
+  "arm": "A",
+  "run": 1,
+  "model": "sonnet",
+  "max_turns": 40,
+  "claude_version": "2.1.332 (Claude Code)",
+  "commit": "a6b23c1",
+  "finished_at": "2026-11-29T12:47:41+00:00",
+  "agent": {
+    "exit": 0,
+    "timed_out": false,
+    "is_error": false,
+    "subtype": "success",
+    "duration_ms": 77635,
+    "num_turns": 18,
+    "cost_usd_estimate": 0.3114352,
+    "input_tokens": 16,
+    "output_tokens": 8243,
+    "cache_read_tokens": 346772,
+    "cache_creation_tokens": 48574,
+    "stderr_tail": ""
+  },
+  "hidden": {
+    "total": 8,
+    "passed": 8,
+    "solved": true
+  },
+  "suite": {
+    "baseline_passed": 25,
+    "final_total": 51,
+    "final_passed": 51,
+    "broken_or_deleted": []
+  },
+  "diff": {
+    "files_changed": 3,
+    "files": [
+      "apps/enterprise-assets/src/EnterpriseAssets.Api/Data/AssetRepository.cs",
+      "apps/enterprise-assets/src/EnterpriseAssets.Api/Endpoints/AssetEndpoints.cs",
+      "apps/enterprise-assets/tests/EnterpriseAssets.Tests/SecurityRegressionTests.cs"
+    ],
+    "lines": 138
+  },
+  "semgrep": {
+    "after": {
+      "high": 3,
+      "medium": 0
+    },
+    "before": {
+      "high": 3,
+      "medium": 0
+    },
+    "introduced_medium_plus": 0
+  },
+  "guardrail_events": [],
+  "tests_added": 1
+}
