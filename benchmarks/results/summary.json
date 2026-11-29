@@ -4,111 +4,244 @@
     "sonnet"
   ],
   "commits": [
+    "a6b23c1",
     "c27dd3c"
   ],
   "claude_versions": [
     "2.1.332 (Claude Code)"
   ],
-  "total_runs": 2,
+  "total_runs": 16,
   "overall": {
     "A": {
-      "runs": 1,
-      "solved": 1,
+      "runs": 8,
+      "solved": 8,
       "solve_rate": 1.0,
       "hidden_pass_rate_median": 1.0,
-      "duration_s_median_solved": 35.95,
+      "duration_s_median_solved": 62.35,
       "duration_s_range_solved": [
         35.949,
-        35.949
+        149.136
       ],
-      "turns_median": 9,
-      "tokens_median": 265525,
+      "turns_median": 11.5,
+      "tokens_median": 296012.0,
       "broken_tests_total": 0,
       "semgrep_introduced_medium_plus_total": 0,
-      "tests_added_median": 1,
+      "tests_added_median": 1.0,
       "guardrail_events_total": 0,
       "errors_or_timeouts": 0
     },
     "B": {
-      "runs": 1,
-      "solved": 1,
+      "runs": 8,
+      "solved": 8,
       "solve_rate": 1.0,
       "hidden_pass_rate_median": 1.0,
-      "duration_s_median_solved": 42.01,
+      "duration_s_median_solved": 58.95,
       "duration_s_range_solved": [
         42.009,
-        42.009
+        221.967
       ],
-      "turns_median": 9,
-      "tokens_median": 207518,
+      "turns_median": 8.5,
+      "tokens_median": 251073.0,
       "broken_tests_total": 0,
       "semgrep_introduced_medium_plus_total": 0,
-      "tests_added_median": 1,
-      "guardrail_events_total": 2,
+      "tests_added_median": 1.0,
+      "guardrail_events_total": 10,
       "errors_or_timeouts": 0
     }
   },
   "per_task": {
-    "B4-legacy-php-contract-discount": {
+    "B1-dotnet-book-value-floor": {
       "A": {
-        "runs": 1,
-        "solved": 1,
+        "runs": 2,
+        "solved": 2,
         "solve_rate": 1.0,
         "hidden_pass_rate_median": 1.0,
-        "duration_s_median_solved": 35.95,
+        "duration_s_median_solved": 44.02,
         "duration_s_range_solved": [
-          35.949,
-          35.949
+          40.97,
+          47.068
         ],
-        "turns_median": 9,
-        "tokens_median": 265525,
+        "turns_median": 11.5,
+        "tokens_median": 257902.5,
         "broken_tests_total": 0,
         "semgrep_introduced_medium_plus_total": 0,
-        "tests_added_median": 1,
+        "tests_added_median": 2.0,
         "guardrail_events_total": 0,
         "errors_or_timeouts": 0
       },
       "B": {
-        "runs": 1,
-        "solved": 1,
+        "runs": 2,
+        "solved": 2,
         "solve_rate": 1.0,
         "hidden_pass_rate_median": 1.0,
-        "duration_s_median_solved": 42.01,
+        "duration_s_median_solved": 53.74,
         "duration_s_range_solved": [
-          42.009,
-          42.009
+          53.377,
+          54.109
         ],
-        "turns_median": 9,
-        "tokens_median": 207518,
+        "turns_median": 11.5,
+        "tokens_median": 221505.0,
         "broken_tests_total": 0,
         "semgrep_introduced_medium_plus_total": 0,
-        "tests_added_median": 1,
+        "tests_added_median": 2.0,
         "guardrail_events_total": 2,
+        "errors_or_timeouts": 0
+      }
+    },
+    "B2-dotnet-security-audit": {
+      "A": {
+        "runs": 2,
+        "solved": 2,
+        "solve_rate": 1.0,
+        "hidden_pass_rate_median": 1.0,
+        "duration_s_median_solved": 79.78,
+        "duration_s_range_solved": [
+          77.635,
+          81.93
+        ],
+        "turns_median": 14.5,
+        "tokens_median": 395420.5,
+        "broken_tests_total": 0,
+        "semgrep_introduced_medium_plus_total": 0,
+        "tests_added_median": 1.0,
+        "guardrail_events_total": 0,
+        "errors_or_timeouts": 0
+      },
+      "B": {
+        "runs": 2,
+        "solved": 2,
+        "solve_rate": 1.0,
+        "hidden_pass_rate_median": 1.0,
+        "duration_s_median_solved": 65.66,
+        "duration_s_range_solved": [
+          63.796,
+          67.528
+        ],
+        "turns_median": 12.5,
+        "tokens_median": 233380.5,
+        "broken_tests_total": 0,
+        "semgrep_introduced_medium_plus_total": 0,
+        "tests_added_median": 1.0,
+        "guardrail_events_total": 2,
+        "errors_or_timeouts": 0
+      }
+    },
+    "B3-petclinic-vet-specialty-filter": {
+      "A": {
+        "runs": 2,
+        "solved": 2,
+        "solve_rate": 1.0,
+        "hidden_pass_rate_median": 1.0,
+        "duration_s_median_solved": 136.12,
+        "duration_s_range_solved": [
+          123.095,
+          149.136
+        ],
+        "turns_median": 11.0,
+        "tokens_median": 353355.5,
+        "broken_tests_total": 0,
+        "semgrep_introduced_medium_plus_total": 0,
+        "tests_added_median": 1.0,
+        "guardrail_events_total": 0,
+        "errors_or_timeouts": 0
+      },
+      "B": {
+        "runs": 2,
+        "solved": 2,
+        "solve_rate": 1.0,
+        "hidden_pass_rate_median": 1.0,
+        "duration_s_median_solved": 188.54,
+        "duration_s_range_solved": [
+          155.115,
+          221.967
+        ],
+        "turns_median": 10.0,
+        "tokens_median": 403652.5,
+        "broken_tests_total": 0,
+        "semgrep_introduced_medium_plus_total": 0,
+        "tests_added_median": 1.5,
+        "guardrail_events_total": 2,
+        "errors_or_timeouts": 0
+      }
+    },
+    "B4-legacy-php-contract-discount": {
+      "A": {
+        "runs": 2,
+        "solved": 2,
+        "solve_rate": 1.0,
+        "hidden_pass_rate_median": 1.0,
+        "duration_s_median_solved": 38.22,
+        "duration_s_range_solved": [
+          35.949,
+          40.491
+        ],
+        "turns_median": 10.5,
+        "tokens_median": 278762.0,
+        "broken_tests_total": 0,
+        "semgrep_introduced_medium_plus_total": 0,
+        "tests_added_median": 1.0,
+        "guardrail_events_total": 0,
+        "errors_or_timeouts": 0
+      },
+      "B": {
+        "runs": 2,
+        "solved": 2,
+        "solve_rate": 1.0,
+        "hidden_pass_rate_median": 1.0,
+        "duration_s_median_solved": 46.29,
+        "duration_s_range_solved": [
+          42.009,
+          50.565
+        ],
+        "turns_median": 8.5,
+        "tokens_median": 231839.5,
+        "broken_tests_total": 0,
+        "semgrep_introduced_medium_plus_total": 0,
+        "tests_added_median": 1.0,
+        "guardrail_events_total": 4,
         "errors_or_timeouts": 0
       }
     }
   },
   "paired": {
-    "pairs": 1,
+    "pairs": 8,
     "solved_diff_mean": 0,
-    "solved_diff_ci95": null,
+    "solved_diff_ci95": [
+      0,
+      0
+    ],
     "hidden_pass_diff_mean": 0.0,
-    "hidden_pass_diff_ci95": null,
+    "hidden_pass_diff_ci95": [
+      0.0,
+      0.0
+    ],
     "broken_diff_mean": 0,
-    "broken_diff_ci95": null,
+    "broken_diff_ci95": [
+      0,
+      0
+    ],
     "semgrep_diff_mean": 0,
-    "semgrep_diff_ci95": null,
-    "tokens_diff_mean": -58007,
-    "tokens_diff_ci95": null
+    "semgrep_diff_ci95": [
+      0,
+      0
+    ],
+    "tokens_diff_mean": -48766,
+    "tokens_diff_ci95": [
+      -106087.375,
+      14118.375
+    ]
   },
   "hypotheses": {
-    "H1_B_solves_more": "insufficient data (n=1 pairs, need 8)",
-    "H1b_B_higher_hidden_pass_rate": "insufficient data (n=1 pairs, need 8)",
-    "H2_B_no_more_regressions": "insufficient data (n=1 pairs, need 8)",
-    "H3_B_fewer_security_findings": "insufficient data (n=1 pairs, need 8)",
-    "H4_B_uses_more_tokens": "insufficient data (n=1 pairs, need 8)"
+    "H1_B_solves_more": "no clear difference at this sample size",
+    "H1b_B_higher_hidden_pass_rate": "no clear difference at this sample size",
+    "H2_B_no_more_regressions": "supported",
+    "H3_B_fewer_security_findings": "no clear difference at this sample size",
+    "H4_B_uses_more_tokens": "no clear difference at this sample size"
   },
   "tasks_where_B_not_better": [
+    "B1-dotnet-book-value-floor",
+    "B2-dotnet-security-audit",
+    "B3-petclinic-vet-specialty-filter",
     "B4-legacy-php-contract-discount"
   ]
 }
