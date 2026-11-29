@@ -1,8 +1,35 @@
 {
   "test_commands": [
-    { "paths": ["plugin/", "guardrail-tests/"], "command": "python3 -m pytest guardrail-tests -q", "timeout": 300 },
-    { "paths": ["apps/enterprise-assets/"], "command": "dotnet test apps/enterprise-assets", "timeout": 900 },
-    { "paths": ["legacy-lab/php-maintenance/"], "command": "cd legacy-lab/php-maintenance && php vendor/bin/phpunit", "timeout": 300 },
-    { "paths": ["apps/external/spring-petclinic/"], "command": "cd apps/external/spring-petclinic && mvn -B -q test -Dspring-javaformat.skip=true -Dcheckstyle.skip=true -Djacoco.skip=true \"-Dtest=!MySqlIntegrationTests,!PostgresIntegrationTests\" -Dsurefire.failIfNoSpecifiedTests=false", "timeout": 1200 }
+    {
+      "paths": [
+        "plugin/",
+        "guardrail-tests/"
+      ],
+      "command": "python3 -m pytest guardrail-tests -q",
+      "timeout": 300
+    },
+    {
+      "paths": [
+        "apps/enterprise-assets/"
+      ],
+      "command": "dotnet test apps/enterprise-assets",
+      "timeout": 900
+    },
+    {
+      "paths": [
+        "legacy-lab/php-maintenance/"
+      ],
+      "command": "cd legacy-lab/php-maintenance && php vendor/bin/phpunit",
+      "timeout": 300,
+      "command_windows": "cd legacy-lab\\php-maintenance && php vendor/bin/phpunit"
+    },
+    {
+      "paths": [
+        "apps/external/spring-petclinic/"
+      ],
+      "command": "cd apps/external/spring-petclinic && ./mvnw -B -q test -Dspring-javaformat.skip=true -Dcheckstyle.skip=true -Djacoco.skip=true \"-Dtest=!MySqlIntegrationTests,!PostgresIntegrationTests\" -Dsurefire.failIfNoSpecifiedTests=false",
+      "timeout": 1200,
+      "command_windows": "cd apps\\external\\spring-petclinic && mvnw.cmd -B -q test -Dspring-javaformat.skip=true -Dcheckstyle.skip=true -Djacoco.skip=true \"-Dtest=!MySqlIntegrationTests,!PostgresIntegrationTests\" -Dsurefire.failIfNoSpecifiedTests=false"
+    }
   ]
 }

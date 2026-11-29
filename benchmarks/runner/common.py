@@ -153,7 +153,7 @@ def run_tests(task: dict, wt: Path, which: str) -> dict:
     cmd = task[which].format(
         report_dir=str(report_dir).replace("\\", "/"),
         phpunit=os.environ.get("EIL_PHPUNIT", "php vendor/bin/phpunit"),
-        mvn=os.environ.get("EIL_MVN", "mvn"),
+        mvn=os.environ.get("EIL_MVN", "mvnw.cmd" if os.name == "nt" else "./mvnw"),
         dotnet=os.environ.get("EIL_DOTNET", "dotnet"),
     )
     fixed_reports = wt / task["workdir"] / task["reports_path"] if task.get("reports_path") else None

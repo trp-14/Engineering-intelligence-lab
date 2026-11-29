@@ -69,9 +69,10 @@ def run_tests(changed_path: str = "", path: str | None = None) -> dict:
     for entry in json.loads(cfg_file.read_text(encoding="utf-8")).get("test_commands", []):
         if changed_path and not changed_path.startswith(tuple(entry.get("paths", [""]))):
             continue
-        proc = subprocess.run(entry["command"], cwd=root, shell=True, capture_output=True,
+        command = entry.get("command_windows") if os.name == "nt" and entry.get("command_windows") else entry["command"]
+        proc = subprocess.run(command, cwd=root, shell=True, capture_output=True,
                               text=True, timeout=entry.get("timeout", 900))
-        results.append({"command": entry["command"], "exit": proc.returncode,
+        results.append({"command": command, "exit": proc.returncode,
                         "passed": proc.returncode == 0, "tail": (proc.stdout + proc.stderr)[-2000:]})
     return {"results": results, "all_passed": all(r["passed"] for r in results)}
 

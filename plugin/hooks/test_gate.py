@@ -9,6 +9,7 @@ generates:
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -64,13 +65,14 @@ def check(proj: Path, cfg: dict) -> list[str]:
         if not any(f.startswith(tuple(entry.get("paths", [""]))) for f in changed):
             continue
         try:
-            run = subprocess.run(entry["command"], cwd=proj, shell=True,
+            command = entry.get("command_windows") if os.name == "nt" and entry.get("command_windows") else entry["command"]
+            run = subprocess.run(command, cwd=proj, shell=True,
                                  capture_output=True, text=True, timeout=entry.get("timeout", 900))
             if run.returncode != 0:
                 tail = (run.stdout + run.stderr)[-1500:]
-                problems.append(f"`{entry['command']}` failed (exit {run.returncode}):\n{tail}")
+                problems.append(f"`{command}` failed (exit {run.returncode}):\n{tail}")
         except subprocess.TimeoutExpired:
-            problems.append(f"`{entry['command']}` timed out.")
+            problems.append(f"`{command}` timed out.")
     return problems
 
 

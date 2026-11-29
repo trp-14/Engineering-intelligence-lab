@@ -48,6 +48,6 @@ Commit `benchmarks/results/` after each session. Never edit files in `results/ra
 | Variable | Default | Use |
 |----------|---------|-----|
 | `EIL_PHPUNIT` | `php vendor/bin/phpunit` | PHPUnit command |
-| `EIL_MVN` | `mvn` | Maven command |
+| `EIL_MVN` | `mvnw.cmd` (Windows) / `./mvnw` | Maven command (the PetClinic wrapper downloads Maven itself) |
 | `EIL_DOTNET` | `dotnet` | .NET CLI |
 | `EIL_SKIP_SETUP` | unset | skip `setup` commands (e.g. when dependencies are already available) |
