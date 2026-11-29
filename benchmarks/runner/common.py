@@ -14,7 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TASKS = ROOT / "benchmarks" / "tasks"
-WORK = ROOT / "benchmarks" / ".work"
+# Outside synced folders (OneDrive, Dropbox) is much faster: set EIL_WORK_DIR, e.g. C:\eil-work
+WORK = Path(os.environ["EIL_WORK_DIR"]) if os.environ.get("EIL_WORK_DIR") else ROOT / "benchmarks" / ".work"
 RESULTS = ROOT / "benchmarks" / "results"
 
 # Removed from every agent worktree: grading material and the framework source.

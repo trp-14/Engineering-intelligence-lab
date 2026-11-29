@@ -51,3 +51,4 @@ Commit `benchmarks/results/` after each session. Never edit files in `results/ra
 | `EIL_MVN` | `mvnw.cmd` (Windows) / `./mvnw` | Maven command. On some Windows machines the PetClinic wrapper fails silently (paths with spaces / OneDrive); install Maven and set `EIL_MVN=mvn` |
 | `EIL_DOTNET` | `dotnet` | .NET CLI |
 | `EIL_SKIP_SETUP` | unset | skip `setup` commands (e.g. when dependencies are already available) |
+| `EIL_WORK_DIR` | `benchmarks/.work` | where run worktrees are created; put it outside OneDrive/Dropbox (e.g. `C:\eil-work`) |

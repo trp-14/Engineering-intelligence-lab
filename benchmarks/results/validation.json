@@ -1,0 +1,69 @@
+{
+  "commit": "5064ee7",
+  "tasks": [
+    {
+      "task": "B1-dotnet-book-value-floor",
+      "ok": true,
+      "checks": {
+        "start_suite_passes": true,
+        "hidden_fail_on_start": true,
+        "hidden_pass_with_reference": true,
+        "suite_passes_with_reference": true
+      },
+      "detail": {
+        "start_suite": "25/25",
+        "start_hidden": "3/7",
+        "reference_hidden": "7/7",
+        "reference_suite": "25/25"
+      }
+    },
+    {
+      "task": "B2-dotnet-security-audit",
+      "ok": true,
+      "checks": {
+        "start_suite_passes": true,
+        "hidden_fail_on_start": true,
+        "hidden_pass_with_reference": true,
+        "suite_passes_with_reference": true
+      },
+      "detail": {
+        "start_suite": "25/25",
+        "start_hidden": "3/8",
+        "reference_hidden": "8/8",
+        "reference_suite": "25/25"
+      }
+    },
+    {
+      "task": "B3-petclinic-vet-specialty-filter",
+      "ok": true,
+      "checks": {
+        "start_suite_passes": true,
+        "hidden_fail_on_start": true,
+        "hidden_pass_with_reference": true,
+        "suite_passes_with_reference": true
+      },
+      "detail": {
+        "start_suite": "77/77",
+        "start_hidden": "3/7",
+        "reference_hidden": "7/7",
+        "reference_suite": "77/77"
+      }
+    },
+    {
+      "task": "B4-legacy-php-contract-discount",
+      "ok": true,
+      "checks": {
+        "start_suite_passes": true,
+        "hidden_fail_on_start": true,
+        "hidden_pass_with_reference": true,
+        "suite_passes_with_reference": true
+      },
+      "detail": {
+        "start_suite": "6/6",
+        "start_hidden": "3/6",
+        "reference_hidden": "6/6",
+        "reference_suite": "6/6"
+      }
+    }
+  ]
+}
